@@ -18,7 +18,7 @@ A web page where a reviewer marks up a book proof (highlight + comment, or a mar
 1. script.google.com → New project → name it "MSN proof review". Paste `apps-script/Code.gs` into Code.gs. Project Settings → tick "Show appsscript.json", paste `apps-script/appsscript.json`.
 2. Run `setup` (choose it in the toolbar, Run, allow access). The log prints the Sheet link.
 3. Deploy → New deployment → Web app; Execute as **Me**, Who has access **Anyone**. Copy the web-app URL into `docs/web/config.js` (`endpoint`).
-4. Host `docs/` (static files only; no book content in it) and put the page address (…/web/viewer.html) in Project Settings → Script properties → `PAGE_URL`.
+4. The page is hosted by GitHub Pages from `docs/` on `main`: https://kylemccarthy-msn.github.io/proof-review/web/viewer.html (static files only; no book content). Put that address in Project Settings → Script properties → `PAGE_URL`. After changing `config.js`, commit and push; Pages republishes in about a minute.
 
 ## Per book
 1. Upload the proof PDF to Drive; copy its file ID.
