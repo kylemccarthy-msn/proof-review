@@ -21,10 +21,11 @@ A web page where a reviewer marks up a book proof (highlight + comment, or a mar
 4. The page is hosted by GitHub Pages from `docs/` on `main`: https://kylemccarthy-msn.github.io/proof-review/web/viewer.html (static files only; no book content). Put that address in Project Settings → Script properties → `PAGE_URL`. After changing `config.js`, commit and push; Pages republishes in about a minute.
 
 ## Per book
-1. Upload the proof PDF to Drive; copy its file ID.
+1. Upload the proof PDF to Drive (the same account as the script); copy its file ID.
 2. Books tab: fill `book` (short id, e.g. `book1`), `title`, `proof_file_id`.
-3. Run `makeLinks`: it fills the key, makes the book's folder and writes `review_link`. Send that link.
-4. To close a review, write `closed` in `status`. To start round 2, replace the proof file's content (same file) or put a new file ID.
+3. Either run `makeLinks` in the script editor, or fill the rest by hand: `key` (any long random string), `folder_id` (a new folder inside "MSN proof review (returned PDFs)"), `review_link` (page address + `?b=<book>&k=<key>`).
+4. Send the review link. Notes appear in the Notes tab as the reviewer works; Done sends an email.
+5. Next round: replace the proof file's content in Drive (same file ID) — reviewers then start on the new proof. To stop a review, write `closed` in `status`.
 
 ## Local test
 `python3 -m http.server 8765 -d docs`, then `http://localhost:8765/web/viewer.html?pdf=<file in docs/web>` (device-only), or with a local stand-in server `…?api=http://127.0.0.1:8767&b=…&k=…`. Tested 2026-12-09 on a 114-page Japanese proof (desktop and 375 px phone width): highlight + comment, margin note, device restore, live save (comment on the server ~8 s after adding), Done, and the server's PDF read back by the extractor with the same 3 notes. **Not yet tested:** the real Apps Script deployment, touch selection on a real phone or iPad.

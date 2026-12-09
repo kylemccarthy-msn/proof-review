@@ -129,7 +129,7 @@
               if (Math.abs(near.transform[5] - midY) < 40) onLine.push(...items.filter((t) => Math.abs(t.transform[5] - near.transform[5]) < 1).sort((p, q) => p.transform[4] - q.transform[4]));
             }
             if (!line) line = onLine.map((t) => t.str).join("");
-            if (a.subtype === "Text" || a.subtype === "FreeText" || a.subtype === "Ink") continue;
+            if (a.subtype === "Text" || a.subtype === "FreeText") continue;   // Ink = a freehand highlight: take the words under it
             for (const t of onLine) {
               const chars = Array.from(t.str), cw = t.width / chars.length;
               chars.forEach((c, n) => { const cx = t.transform[4] + (n + 0.5) * cw; if (cx >= x0 && cx <= x1) marked += c; });
@@ -231,7 +231,7 @@
   async function open() {
     started = true;
     await app().initializedPromise;
-    say(T("読み込み中…", "Loading…"));
+    say(T("読み込み中…（最初は20秒ほどかかることがあります）", "Loading… (the first time can take about 20 seconds)"));
     try {
       const proof = await loadProof();
       version = proof.version;
