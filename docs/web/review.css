@@ -14,10 +14,11 @@
 #reviewHelp input { font: inherit; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #aaa; border-radius: 4px; background: #fff; color: #222; }
 #reviewHelp .actions { text-align: right; margin-top: 16px; }
 #reviewHelp .actions button { font: 600 15px/1 system-ui, sans-serif; padding: 9px 18px; border-radius: 5px; border: 0; background: #1a6e3a; color: #fff; cursor: pointer; }
-#editorStamp, #editorSignature { display: none !important; }
+/* One way to make a note: highlight + comment. Text boxes, drawing, images and signatures are hidden. */
+#editorStamp, #editorSignature, #editorFreeText, #editorInk { display: none !important; }
 @media (max-width: 700px) {
   #reviewStatus, #viewsManagerToggleButton, #viewFindButton, #numPages, #zoomOutButton, #zoomInButton,
-  #scaleSelectContainer, #editorInk, #secondaryToolbarToggle, .verticalToolbarSeparator { display: none !important; }
+  #scaleSelectContainer, #secondaryToolbarToggle, .verticalToolbarSeparator { display: none !important; }
   .reviewButton { padding: 5px 7px; }
   .reviewSend .en { display: none; }
 }

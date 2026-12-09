@@ -1,6 +1,6 @@
 # MSN proof review
 
-A web page where a reviewer marks up a book proof (highlight + comment, or a margin note) on a computer, tablet or phone. No app, no account. Every note saves to the publisher's Google account a few seconds after it is made; the 「完了 Done」 button only tells the publisher the review is finished (email).
+A web page where a reviewer marks up a book proof (highlight + comment) on a computer, tablet or phone. No app, no account. Every note saves to the publisher's Google account a few seconds after it is made; the 「完了 Done」 button only tells the publisher the review is finished (email).
 
 - **Page** (`docs/`): Mozilla's pdf.js viewer v6.5.438 (Apache-2.0, `docs/LICENSE`) plus `web/review.js`, `web/review.css`, `web/config.js`, and a Done button and help in `web/viewer.html`. Japanese menus by default (`&lang=en` for English).
 - **Server** (`apps-script/`): a Google Apps Script web app in the publisher's account. It serves the proof from Drive only to links with the book's key, and writes:
@@ -32,3 +32,6 @@ A web page where a reviewer marks up a book proof (highlight + comment, or a mar
 
 ## Later
 - Questions mode for targeted reviews (translator decisions): a panel of numbered questions that jump to the spot, with option buttons; answers saved by question id.
+
+## Releasing a change
+GitHub Pages lets browsers cache files for 10 minutes. After changing `review.js`, `review.css` or `config.js`, bump the `?v=` on their three tags in `docs/web/viewer.html`, so reviewers get the new files at once.

@@ -237,9 +237,10 @@
     help.innerHTML = `<div class="box" role="dialog" aria-modal="true">
       <h2>校正のしかた <span class="en">How to review</span></h2>
       <ol>
+        <li>校正刷りの表示には数秒（最初は20秒ほど）かかることがあります。<span class="en">The proof may take a few seconds to appear (up to about 20 seconds the first time).</span></li>
         <li>直したい文字をドラッグで選び、出てくる <b>マーカー</b> ボタンで印を付けます。<span class="en">Select the words to change and press the highlight button that appears.</span></li>
         <li>印の横の <b>コメント</b> ボタンを押し、どう直すかを書きます（例：「見いだすでしょう」→「見いだすはずです」）。提案なら「（提案）」と書き添えてください。<span class="en">Press the comment button next to the highlight and write the change. Mark suggestions 「（提案）」.</span></li>
-        <li>ページ全体や段落についての意見は、上の <b>T</b>（テキスト）ボタンで余白に書けます。<span class="en">For a note about a whole page or paragraph, use the T (text) button and type in the margin.</span></li>
+        <li>段落やページ全体についての意見は、その段落の最初の数文字に印を付けて、コメントに書いてください。<span class="en">For a note about a whole paragraph or page, highlight its first few words and write the note in the comment.</span></li>
         <li>メモはページと一緒に自動で保存されます。送信は不要です。途中でやめても、同じリンクを開けば続きから再開できます。<span class="en">Notes save automatically with their page; there is nothing to send. Open the same link again to continue.</span></li>
         <li>全部読み終えたら、右上の <b>完了</b> を押してください。<span class="en">When you have finished the whole book, press Done at the top right.</span></li>
       </ol>
