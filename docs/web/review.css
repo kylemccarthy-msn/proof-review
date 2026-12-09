@@ -21,3 +21,11 @@
   .reviewButton { padding: 5px 7px; }
   .reviewSend .en { display: none; }
 }
+#reviewHelp h3 { font-size: 15px; margin: 14px 0 4px; }
+#reviewHelp ul { padding-left: 1.4em; margin: 6px 0; }
+#reviewBox { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 99999; background: #fff; color: #222; border-radius: 8px; box-shadow: 0 4px 24px rgba(0,0,0,.35); padding: 18px 24px; max-width: calc(100% - 40px); font: 15px/1.5 "Hiragino Sans", "Yu Gothic", system-ui, sans-serif; text-align: center; }
+#reviewBox[hidden] { display: none; }
+#reviewBox .msg { margin: 0 0 4px; font-weight: 600; }
+#reviewBox .sub { margin: 0; color: #666; font-size: 13px; word-break: break-all; }
+#reviewBox.error .msg { color: #a11; }
+#reviewBox button { margin-top: 12px; font: 600 14px/1 system-ui, sans-serif; padding: 8px 16px; border: 0; border-radius: 5px; background: #1a6e3a; color: #fff; cursor: pointer; }

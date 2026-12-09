@@ -11,7 +11,7 @@
 
 const PROP = PropertiesService.getScriptProperties();
 const HEAD = {
-  Books: ['book', 'title', 'proof_file_id', 'key', 'folder_id', 'review_link', 'status'],
+  Books: ['book', 'title', 'proof_file_id', 'key', 'folder_id', 'review_link', 'status', 'help'],
   Notes: ['saved_at', 'book', 'reviewer', 'pdf_page', 'page', 'type', 'marked', 'line', 'note'],
   Reviewers: ['book', 'reviewer', 'last_saved', 'notes', 'done_at', 'latest_pdf'],
 };
@@ -63,7 +63,7 @@ function doGet(e) {
     if (!f || f.getDescription() !== version) return json_({ ok: true, none: true });
     return json_({ ok: true, version, pdf: Utilities.base64Encode(f.getBlob().getBytes()) });
   }
-  return json_({ ok: true, title: bk.title, version, pdf: Utilities.base64Encode(proof.getBlob().getBytes()) });
+  return json_({ ok: true, title: bk.title, help: String(bk.help || ''), version, pdf: Utilities.base64Encode(proof.getBlob().getBytes()) });
 }
 
 function doPost(e) {
@@ -118,8 +118,9 @@ function sheet_(name) { return SpreadsheetApp.openById(PROP.getProperty('SHEET_I
 function book_(b, k) {
   if (!b || !k) return null;
   const rows = sheet_('Books').getDataRange().getValues();
+  const head = rows[0].map(String);   // read columns by their header, so columns can be added
   for (let i = 1; i < rows.length; i++) {
-    const o = {}; HEAD.Books.forEach((h, j) => { o[h] = rows[i][j]; });
+    const o = {}; head.forEach((h, j) => { o[h] = rows[i][j]; });
     if (String(o.book) === String(b) && o.key && String(o.key) === String(k) && String(o.status).toLowerCase() !== 'closed') return o;
   }
   return null;

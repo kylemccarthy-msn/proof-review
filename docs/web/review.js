@@ -80,10 +80,16 @@
       return { bytes, version: testPdf + ":" + bytes.length };
     }
     if (!endpoint || !book || !key) throw new Error(T("リンクが不完全です。届いたリンクをそのまま開いてください。", "This link is incomplete. Open the full link you were sent."));
-    const j = await (await fetch(endpoint + "?b=" + encodeURIComponent(book) + "&k=" + encodeURIComponent(key))).json();
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 90000);
+    let j;
+    try {
+      const r = await fetch(endpoint + "?b=" + encodeURIComponent(book) + "&k=" + encodeURIComponent(key), { signal: ctl.signal });
+      const txt = await r.text();
+      try { j = JSON.parse(txt); } catch (e) { throw new Error("server " + r.status + ": " + txt.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 120)); }
+    } finally { clearTimeout(tm); }
     if (!j.ok) throw new Error(j.error || "load failed");
     title = j.title || book;
-    return { bytes: b64decode(j.pdf), version: j.version };
+    return { bytes: b64decode(j.pdf), version: j.version, help: j.help };
   }
 
   // On a new device: fetch this reviewer's last saved copy from the server, if it was made on this proof.
@@ -192,6 +198,37 @@
     }
   }
 
+  // ---------- loading box (visible progress, errors and retry) ----------
+  let box, boxTimer;
+  function showBox(kind, msg) {
+    if (!box) {
+      box = document.createElement("div"); box.id = "reviewBox";
+      box.innerHTML = '<div class="inner"><p class="msg"></p><p class="sub"></p><button type="button" hidden></button></div>';
+      document.body.appendChild(box);
+      box.querySelector("button").addEventListener("click", () => location.reload());
+    }
+    clearInterval(boxTimer);
+    box.hidden = false; box.className = kind;
+    box.querySelector(".msg").textContent = msg;
+    const sub = box.querySelector(".sub"), btn = box.querySelector("button");
+    sub.textContent = ""; btn.hidden = kind !== "error";
+    btn.textContent = T("もう一度読み込む", "Try again");
+    if (kind === "loading") {
+      const t0 = Date.now();
+      boxTimer = setInterval(() => {
+        const s = Math.round((Date.now() - t0) / 1000);
+        sub.textContent = s + T(" 秒（最初は20秒ほどかかることがあります）", " s (the first time can take about 20 seconds)");
+      }, 1000);
+    }
+  }
+  function hideBox() { clearInterval(boxTimer); if (box) box.hidden = true; }
+  function fail(e) {
+    const detail = (e && (e.message || e.reason || e)) + "";
+    showBox("error", T("校正刷りを読み込めませんでした。", "The proof could not be loaded."));
+    box.querySelector(".sub").textContent = detail.slice(0, 300);
+    console.warn("review load failed:", e);
+  }
+
   // ---------- help / name dialog ----------
   let help;
   function buildHelp() {
@@ -201,12 +238,21 @@
       <h2>校正のしかた <span class="en">How to review</span></h2>
       <ol>
         <li>直したい文字をドラッグで選び、出てくる <b>マーカー</b> ボタンで印を付けます。<span class="en">Select the words to change and press the highlight button that appears.</span></li>
-        <li>印の横の <b>コメント</b> ボタンを押し、どう直すかを書きます（例：「見いだす」→「見出す」）。提案なら「（提案）」と書き添えてください。<span class="en">Press the comment button next to the highlight and write the change. Mark suggestions 「（提案）」.</span></li>
+        <li>印の横の <b>コメント</b> ボタンを押し、どう直すかを書きます（例：「見いだすでしょう」→「見いだすはずです」）。提案なら「（提案）」と書き添えてください。<span class="en">Press the comment button next to the highlight and write the change. Mark suggestions 「（提案）」.</span></li>
         <li>ページ全体や段落についての意見は、上の <b>T</b>（テキスト）ボタンで余白に書けます。<span class="en">For a note about a whole page or paragraph, use the T (text) button and type in the margin.</span></li>
-        <li>メモは自動で保存されます。途中でやめても、同じリンクを開けば続きから再開できます。<span class="en">Your notes save automatically. Open the same link again to continue.</span></li>
-        <li>全部終わったら、右上の <b>完了</b> を押してください。<span class="en">When you have finished, press Done at the top right.</span></li>
+        <li>メモはページと一緒に自動で保存されます。送信は不要です。途中でやめても、同じリンクを開けば続きから再開できます。<span class="en">Notes save automatically with their page; there is nothing to send. Open the same link again to continue.</span></li>
+        <li>全部読み終えたら、右上の <b>完了</b> を押してください。<span class="en">When you have finished the whole book, press Done at the top right.</span></li>
       </ol>
-      <p>本文の言葉を確認してください。レイアウトや書体は対象外です。<span class="en">Check the wording. Layout and fonts are not part of this review.</span></p>
+      <h3>確認すること <span class="en">What to check</span></h3>
+      <ul>
+        <li>扉から奥付まで通して読む <span class="en">Read the whole proof, from the title page to the last page.</span></li>
+        <li>誤字・脱字・衍字、助詞の誤り <span class="en">Typos: wrong kanji, missing or extra characters, wrong particles.</span></li>
+        <li>不自然な日本語、分かりにくい表現、誤読されうる表現 <span class="en">Japanese that is unnatural, unclear, or could be misread.</span></li>
+        <li>表記のゆれ、句読点や括弧の誤り・対応漏れ <span class="en">The same term written in different ways; wrong or unbalanced punctuation and brackets.</span></li>
+        <li>ページ上で読者が引っかかるもの（不自然な改行、空き、おかしな記号など） <span class="en">Anything a reader would trip over on the page (a bad line break, a gap, a mark that looks wrong).</span></li>
+      </ul>
+      <p>新たな翻訳ではなく最終確認ですので、必要な修正のみお願いします。<span class="en">This is a final check, not a new translation: suggest only what is needed.</span></p>
+      <div id="reviewBookHelp" hidden><h3>この本について <span class="en">About this book</span></h3><ul></ul></div>
       <label for="reviewName">お名前 <span class="en">Your name</span></label>
       <input id="reviewName" autocomplete="name">
       <div class="actions"><button id="reviewStart" type="button">はじめる Start</button></div>
@@ -219,33 +265,44 @@
       if (!v) { name.focus(); name.placeholder = T("お名前を入れてください", "Please enter your name"); return; }
       localStorage.setItem("msn-review-name", v);
       help.hidden = true;
-      if (!started) open();
     });
+  }
+  // Book-specific notes come from the server (Books tab, "help" column): one line each, "日本語 / English".
+  function setBookHelp(text) {
+    const lines = String(text || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    const wrap = help.querySelector("#reviewBookHelp");
+    if (!lines.length) return;
+    const ul = wrap.querySelector("ul"); ul.textContent = "";
+    for (const l of lines) {
+      const li = document.createElement("li");
+      const k = l.indexOf(" / ");
+      li.textContent = k > 0 ? l.slice(0, k) + " " : l;
+      if (k > 0) { const en = document.createElement("span"); en.className = "en"; en.textContent = l.slice(k + 3); li.appendChild(en); }
+      ul.appendChild(li);
+    }
+    wrap.hidden = false;
   }
   function showHelp(focusName) {
     help.hidden = false;
     if (focusName) help.querySelector("#reviewName").focus();
   }
 
-  let started = false;
   async function open() {
-    started = true;
-    await app().initializedPromise;
-    say(T("読み込み中…（最初は20秒ほどかかることがあります）", "Loading… (the first time can take about 20 seconds)"));
+    showBox("loading", T("校正刷りを読み込んでいます…", "Loading the proof…"));
     try {
+      await app().initializedPromise;
       const proof = await loadProof();
       version = proof.version;
-      draftKey = (book || "test") + "|" + version + "|" + reviewerName();
+      setBookHelp(proof.help);
+      draftKey = (book || "test") + "|" + version;
       const draft = await idbGet(draftKey);
       const remote = draft ? null : await serverCopy();
       await app().open({ data: draft ? draft.bytes : remote || proof.bytes });
       document.title = title;
+      hideBox();
       say(draft || remote ? T("前回の続きから", "Continuing from last time") : "");
       if (draft && !draft.synced && endpoint) { dirty = true; pdfDirty = true; }   // reach the server with what was kept on the device
-    } catch (e) {
-      say(""); alert(e.message);
-      return;
-    }
+    } catch (e) { fail(e); return; }
     setInterval(() => sync(), SYNC_EVERY_MS);
     document.addEventListener("visibilitychange", () => { if (document.hidden) sync(); });
     window.addEventListener("beforeunload", (ev) => { if (dirty || busy) { sync(); ev.preventDefault(); ev.returnValue = ""; } });
@@ -257,8 +314,11 @@
     doneBtn.addEventListener("click", finish);
     document.getElementById("reviewHelpButton").addEventListener("click", () => showHelp(false));
     buildHelp();
-    if (reviewerName()) open(); else showHelp(true);   // the name comes first: saves are filed under it
+    if (!reviewerName()) showHelp(true);   // the name is needed before the first save
+    open();                                // load at once, while the reviewer reads the help
   }
+  window.addEventListener("error", (e) => { if (box && !box.hidden) fail(e.error || e.message); });
+  window.addEventListener("unhandledrejection", (e) => { if (box && !box.hidden) fail(e.reason); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
