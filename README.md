@@ -1,0 +1,33 @@
+# MSN proof review
+
+A web page where a reviewer marks up a book proof (highlight + comment, or a margin note) on a computer, tablet or phone. No app, no account. Every note saves to the publisher's Google account a few seconds after it is made; the 「完了 Done」 button only tells the publisher the review is finished (email).
+
+- **Page** (`docs/`): Mozilla's pdf.js viewer v6.5.438 (Apache-2.0, `docs/LICENSE`) plus `web/review.js`, `web/review.css`, `web/config.js`, and a Done button and help in `web/viewer.html`. Japanese menus by default (`&lang=en` for English).
+- **Server** (`apps-script/`): a Google Apps Script web app in the publisher's account. It serves the proof from Drive only to links with the book's key, and writes:
+  - Sheet "MSN proof review (notes)": tab **Notes** (one row per note: page, marked words, line, note), tab **Reviewers** (last save, count, done time, latest PDF), tab **Books** (one row per book).
+  - Drive folder "MSN proof review (returned PDFs)/<book>": each reviewer's latest annotated PDF (overwritten in place).
+- **Results are read** from the Notes tab (Sheets connector), or from the PDF with `extract_pdf_comments.py <pdf> --folio-offset N` (kept with the publisher's book tools).
+
+## How it saves
+1. Every 4 s the page checks for changes. A change is saved at once on the device (IndexedDB), then sent to the server: all the reviewer's notes each time (they replace that reviewer's rows), and the full annotated PDF at most every 90 s and on Done.
+2. If the server cannot be reached, the device copy is kept and sent on the next try or the next visit (status line: 「未保存（この端末には保存済み）」).
+3. Opening the link again on the same device continues from the device copy; on another device, from the server copy (same name, same proof file).
+4. A new proof (the Drive file replaced or changed) starts a fresh round; old notes stay in the Sheet.
+
+## Setup (once, in the publisher's Google account)
+1. script.google.com → New project → name it "MSN proof review". Paste `apps-script/Code.gs` into Code.gs. Project Settings → tick "Show appsscript.json", paste `apps-script/appsscript.json`.
+2. Run `setup` (choose it in the toolbar, Run, allow access). The log prints the Sheet link.
+3. Deploy → New deployment → Web app; Execute as **Me**, Who has access **Anyone**. Copy the web-app URL into `docs/web/config.js` (`endpoint`).
+4. Host `docs/` (static files only; no book content in it) and put the page address (…/web/viewer.html) in Project Settings → Script properties → `PAGE_URL`.
+
+## Per book
+1. Upload the proof PDF to Drive; copy its file ID.
+2. Books tab: fill `book` (short id, e.g. `book1`), `title`, `proof_file_id`.
+3. Run `makeLinks`: it fills the key, makes the book's folder and writes `review_link`. Send that link.
+4. To close a review, write `closed` in `status`. To start round 2, replace the proof file's content (same file) or put a new file ID.
+
+## Local test
+`python3 -m http.server 8765 -d docs`, then `http://localhost:8765/web/viewer.html?pdf=<file in docs/web>` (device-only), or with a local stand-in server `…?api=http://127.0.0.1:8767&b=…&k=…`. Tested 2026-12-09 on a 114-page Japanese proof (desktop and 375 px phone width): highlight + comment, margin note, device restore, live save (comment on the server ~8 s after adding), Done, and the server's PDF read back by the extractor with the same 3 notes. **Not yet tested:** the real Apps Script deployment, touch selection on a real phone or iPad.
+
+## Later
+- Questions mode for targeted reviews (translator decisions): a panel of numbered questions that jump to the spot, with option buttons; answers saved by question id.

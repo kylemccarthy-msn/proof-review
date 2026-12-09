@@ -1,0 +1,23 @@
+#reviewGroup { gap: 6px; align-items: center; }
+#reviewStatus { font: 12px/1.2 system-ui, sans-serif; color: var(--main-color); opacity: .75; white-space: nowrap; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+.reviewButton { font: 600 13px/1 system-ui, sans-serif; border: 1px solid var(--toolbar-border-color, #999); border-radius: 4px; background: transparent; color: var(--main-color); padding: 5px 9px; cursor: pointer; }
+.reviewButton.reviewSend { background: #1a6e3a; color: #fff; border-color: #1a6e3a; }
+.reviewButton:disabled { opacity: .5; cursor: default; }
+#reviewHelp { position: fixed; inset: 0; z-index: 100000; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+#reviewHelp[hidden] { display: none; }
+#reviewHelp .box { background: #fff; color: #222; max-width: 36em; width: calc(100% - 32px); max-height: calc(100% - 32px); overflow: auto; border-radius: 8px; padding: 20px 24px; font: 15px/1.6 "Hiragino Sans", "Yu Gothic", system-ui, sans-serif; }
+#reviewHelp h2 { font-size: 18px; margin: 0 0 8px; }
+#reviewHelp ol { padding-left: 1.4em; margin: 8px 0; }
+#reviewHelp li { margin: 6px 0; }
+#reviewHelp .en { color: #666; font-size: 13px; display: block; }
+#reviewHelp label { display: block; margin: 14px 0 4px; font-weight: 600; }
+#reviewHelp input { font: inherit; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #aaa; border-radius: 4px; background: #fff; color: #222; }
+#reviewHelp .actions { text-align: right; margin-top: 16px; }
+#reviewHelp .actions button { font: 600 15px/1 system-ui, sans-serif; padding: 9px 18px; border-radius: 5px; border: 0; background: #1a6e3a; color: #fff; cursor: pointer; }
+#editorStamp, #editorSignature { display: none !important; }
+@media (max-width: 700px) {
+  #reviewStatus, #viewsManagerToggleButton, #viewFindButton, #numPages, #zoomOutButton, #zoomInButton,
+  #scaleSelectContainer, #editorInk, #secondaryToolbarToggle, .verticalToolbarSeparator { display: none !important; }
+  .reviewButton { padding: 5px 7px; }
+  .reviewSend .en { display: none; }
+}

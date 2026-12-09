@@ -1,0 +1,4 @@
+vendor/
+docs/web/test-proof.pdf
+.claude/
+.DS_Store
