@@ -35,3 +35,18 @@ A web page where a reviewer marks up a book proof (highlight + comment) on a com
 
 ## Releasing a change
 GitHub Pages lets browsers cache files for 10 minutes. After changing `review.js`, `review.css` or `config.js`, bump the `?v=` on their three tags in `docs/web/viewer.html`, so reviewers get the new files at once.
+
+## English panel (optional, per book and round)
+An 「英語 English」 button opens a panel with the English original: the reviewer selects words (or just reads) and the matching English paragraph is marked. It appears only when the book's Books row has an `english_file_id`; leave it empty for a plain Japanese read.
+
+Make the data with `tools/build_english_panel.py` (needs `pdfplumber`):
+
+```
+python3 tools/build_english_panel.py --ja ja.json --en-dir english/ --proof proof.pdf --out english_panel.json --report alignment.tsv
+```
+
+- `ja.json`: the Japanese paragraphs in book order, `[{"ch": "ch03", "text": "…"}]`.
+- `english/<ch>.txt`: `pdftotext -layout` of each English chapter, pages marked `===== English book p.N =====`.
+- Check `alignment.tsv` (each Japanese paragraph with its English) before using it.
+
+Upload the JSON to Drive (not to this repo: it is the publisher's text) and put its file ID in `english_file_id`. Rebuild it whenever the proof's pages change.

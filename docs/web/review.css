@@ -30,3 +30,22 @@
 #reviewBox .sub { margin: 0; color: #666; font-size: 13px; word-break: break-all; }
 #reviewBox.error .msg { color: #a11; }
 #reviewBox button { margin-top: 12px; font: 600 14px/1 system-ui, sans-serif; padding: 8px 16px; border: 0; border-radius: 5px; background: #1a6e3a; color: #fff; cursor: pointer; }
+/* English panel */
+#reviewEnglish { position: fixed; top: var(--toolbar-height, 32px); right: 0; bottom: 0; width: min(420px, 42vw); z-index: 50000; background: #fbfaf7; color: #222; border-left: 1px solid #ccc; box-shadow: -2px 0 10px rgba(0,0,0,.2); display: flex; flex-direction: column; font: 15px/1.6 "Iowan Old Style", Georgia, serif; }
+#reviewEnglish[hidden] { display: none; }
+#reviewEnglish .head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #ddd; font: 600 14px/1.3 "Hiragino Sans", system-ui, sans-serif; }
+#reviewEnglish .close { border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: #555; }
+#reviewEnglish .hint { margin: 0; padding: 6px 12px; color: #666; font: 12px/1.5 "Hiragino Sans", system-ui, sans-serif; border-bottom: 1px solid #eee; }
+#reviewEnglish .body { overflow-y: auto; padding: 4px 16px 40vh; flex: 1; }
+#reviewEnglish .body p { margin: 0 0 .7em; }
+#reviewEnglish .body h4 { margin: 1em 0 .4em; font: 600 13px/1.4 system-ui, sans-serif; letter-spacing: .04em; }
+#reviewEnglish .body .pg { color: #999; font: 11px/1 system-ui, sans-serif; margin: 12px 0 4px; }
+#reviewEnglish .match { background: #fff3b0; box-shadow: -8px 0 0 #fff3b0, 8px 0 0 #fff3b0; border-left: 3px solid #d4a800; padding-left: 6px; }
+#reviewEnglish .err { color: #a11; }
+body.englishOpen #viewerContainer { right: min(420px, 42vw); }
+#reviewEnglishButton.toggled { background: #e8e8e8; color: #111; }
+@media (max-width: 699px) {
+  #reviewEnglish { top: auto; left: 0; width: auto; height: 45vh; border-left: 0; border-top: 1px solid #ccc; }
+  body.englishOpen #viewerContainer { right: 0; bottom: 45vh; }
+  #reviewEnglishButton .en, #reviewEnglish .hint { display: none; }
+}

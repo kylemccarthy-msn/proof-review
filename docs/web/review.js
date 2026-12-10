@@ -7,7 +7,8 @@
   const CFG = window.REVIEW_CONFIG || {};
   const q = new URLSearchParams(location.search);
   const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const endpoint = CFG.endpoint || (isLocal ? q.get("api") || "" : "");   // ?api= only for local tests
+  // local tests only: ?api=<mock server> or ?pdf=<file> (no server) override the configured server
+  const endpoint = isLocal && (q.has("api") || q.has("pdf")) ? q.get("api") || "" : CFG.endpoint || "";
   const book = q.get("b") || "";
   const key = q.get("k") || "";
   const testPdf = endpoint ? null : q.get("pdf");   // offline test mode: no server at all
@@ -77,7 +78,7 @@
       if (!r.ok) throw new Error("PDF " + r.status);
       title = decodeURIComponent(testPdf.split("/").pop()).replace(/\.pdf$/i, "");
       const bytes = new Uint8Array(await r.arrayBuffer());
-      return { bytes, version: testPdf + ":" + bytes.length };
+      return { bytes, version: testPdf + ":" + bytes.length, english: !!(isLocal && q.get("en")) };
     }
     if (!endpoint || !book || !key) throw new Error(T("リンクが不完全です。届いたリンクをそのまま開いてください。", "This link is incomplete. Open the full link you were sent."));
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 90000);
@@ -89,7 +90,7 @@
     } finally { clearTimeout(tm); }
     if (!j.ok) throw new Error(j.error || "load failed");
     title = j.title || book;
-    return { bytes: b64decode(j.pdf), version: j.version, help: j.help };
+    return { bytes: b64decode(j.pdf), version: j.version, help: j.help, english: !!j.english };
   }
 
   // On a new device: fetch this reviewer's last saved copy from the server, if it was made on this proof.
@@ -295,6 +296,8 @@
       const proof = await loadProof();
       version = proof.version;
       setBookHelp(proof.help);
+      window.MSNReview = { endpoint, book, key, T, isLocal, testEn: isLocal ? q.get("en") : null };
+      if (proof.english) document.dispatchEvent(new CustomEvent("msn-english-available"));
       draftKey = (book || "test") + "|" + version;
       const draft = await idbGet(draftKey);
       const remote = draft ? null : await serverCopy();

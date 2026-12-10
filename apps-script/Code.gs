@@ -11,7 +11,7 @@
 
 const PROP = PropertiesService.getScriptProperties();
 const HEAD = {
-  Books: ['book', 'title', 'proof_file_id', 'key', 'folder_id', 'review_link', 'status', 'help'],
+  Books: ['book', 'title', 'proof_file_id', 'key', 'folder_id', 'review_link', 'status', 'help', 'english_file_id'],
   Notes: ['saved_at', 'book', 'reviewer', 'pdf_page', 'page', 'type', 'marked', 'line', 'note'],
   Reviewers: ['book', 'reviewer', 'last_saved', 'notes', 'done_at', 'latest_pdf'],
 };
@@ -56,6 +56,10 @@ function doGet(e) {
   const p = e.parameter || {};
   const bk = book_(p.b, p.k);
   if (!bk) return json_({ ok: false, error: 'このリンクは無効です。 / This link is not valid.' });
+  if (p.part === 'english') {   // the English panel's data (only when the book's row names a file)
+    if (!bk.english_file_id) return json_({ ok: false, error: 'no English for this review' });
+    return json_({ ok: true, data: DriveApp.getFileById(String(bk.english_file_id)).getBlob().getDataAsString('UTF-8') });
+  }
   const proof = DriveApp.getFileById(bk.proof_file_id);
   const version = String(proof.getLastUpdated().getTime());
   if (p.snap) {   // the reviewer's own latest copy, for continuing on another device
@@ -63,7 +67,7 @@ function doGet(e) {
     if (!f || f.getDescription() !== version) return json_({ ok: true, none: true });
     return json_({ ok: true, version, pdf: Utilities.base64Encode(f.getBlob().getBytes()) });
   }
-  return json_({ ok: true, title: bk.title, help: String(bk.help || ''), version, pdf: Utilities.base64Encode(proof.getBlob().getBytes()) });
+  return json_({ ok: true, title: bk.title, help: String(bk.help || ''), english: !!bk.english_file_id, version, pdf: Utilities.base64Encode(proof.getBlob().getBytes()) });
 }
 
 function doPost(e) {
