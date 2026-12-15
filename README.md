@@ -8,6 +8,9 @@ A web page where a reviewer marks up a book proof (highlight + comment) on a com
   - Drive folder "MSN proof review (returned PDFs)/<book>": each reviewer's latest annotated PDF (overwritten in place).
 - **Results are read** from the Notes tab (Sheets connector), or from the PDF with `extract_pdf_comments.py <pdf> --folio-offset N` (kept with the publisher's book tools).
 
+## Single page / spread
+A 「見開き Spreads」 button shows two facing pages as in the printed book (page 1 alone as a right-hand page, then 2|3, 4|5 …; pdf.js SpreadMode.EVEN); pressed again (「単ページ Single」) it goes back to one page at a time. Each computer or tablet remembers the last choice. Narrower than 700 px (phones) the button is hidden and pages are always single. Notes are made and saved the same way in both views. Tested 2026-12-15 on the 114-page WIBT proof: a highlight + comment made on the right page of the 16|17 spread saved to PDF page 27 (folio 17) with its text, came back after a reload with the spread choice, and the button hid at 375 px.
+
 ## How it saves
 1. Every 4 s the page checks for changes. A change is saved at once on the device (IndexedDB), then sent to the server: all the reviewer's notes each time (they replace that reviewer's rows), and the full annotated PDF at most every 90 s and on Done.
 2. If the server cannot be reached, the device copy is kept and sent on the next try or the next visit (status line: 「未保存（この端末には保存済み）」).

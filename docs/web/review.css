@@ -21,6 +21,7 @@
   #scaleSelectContainer, #secondaryToolbarToggle, .verticalToolbarSeparator { display: none !important; }
   .reviewButton { padding: 5px 7px; }
   .reviewSend .en { display: none; }
+  #reviewSpreadButton { display: none !important; }
 }
 #reviewHelp h3 { font-size: 15px; margin: 14px 0 4px; }
 #reviewHelp ul { padding-left: 1.4em; margin: 6px 0; }
@@ -49,3 +50,4 @@ body.englishOpen #viewerContainer { right: min(420px, 42vw); }
   body.englishOpen #viewerContainer { right: 0; bottom: 45vh; }
   #reviewEnglishButton .en, #reviewEnglish .hint { display: none; }
 }
+#reviewSpreadButton .en { font-weight: 400; opacity: .8; }

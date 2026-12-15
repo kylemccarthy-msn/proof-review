@@ -16,6 +16,8 @@
   const T = (ja, en) => (lang === "ja" ? ja + " / " + en : en);
   const hhmm = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
+  const wide = () => window.innerWidth >= 700;   // narrower (phones): single pages only, no 見開き button
+
   const SYNC_EVERY_MS = 4000;       // look for changes this often
   const PDF_EVERY_MS = 90000;       // upload the full annotated PDF at most this often
 
@@ -27,7 +29,8 @@
     o.set("enableHighlightFloatingButton", true);
     o.set("localeProperties", { lang });
     o.set("scrollModeOnLoad", 0);   // vertical: one page under another
-    o.set("spreadModeOnLoad", 0);   // no two-page spreads
+    // single pages by default; a computer or tablet keeps the reviewer's last choice (見開き button)
+    o.set("spreadModeOnLoad", wide() && localStorage.getItem("msn-review-spread") === "2" ? 2 : 0);
     o.set("defaultZoomValue", window.innerWidth < 700 ? "page-width" : "auto");
   });
 
@@ -312,11 +315,43 @@
     window.addEventListener("beforeunload", (ev) => { if (dirty || busy) { sync(); ev.preventDefault(); ev.returnValue = ""; } });
   }
 
+  // ---------- single page / spread ----------
+  // A spread is two facing pages as in the printed book: page 1 alone (a right-hand page), then 2|3, 4|5 …
+  // (pdf.js SpreadMode.EVEN = 2). Notes are made and saved the same way in both views.
+  const SPREAD = 2;
+  function setupSpread() {
+    const b = document.getElementById("reviewSpreadButton");
+    if (!b) return;
+    const label = () => {
+      const on = app().pdfViewer.spreadMode === SPREAD;
+      b.innerHTML = on ? '単ページ<span class="en"> Single</span>' : '見開き<span class="en"> Spreads</span>';
+      b.title = on ? "1ページずつ表示します / Show one page at a time" : "見開きで表示します / Show two facing pages";
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    };
+    b.addEventListener("click", () => {
+      const v = app().pdfViewer;
+      const page = v.currentPageNumber;
+      v.spreadMode = v.spreadMode === SPREAD ? 0 : SPREAD;
+      v.currentScaleValue = "auto";     // fit the page or the spread to the window
+      v.currentPageNumber = page;       // stay on the same page
+      localStorage.setItem("msn-review-spread", String(v.spreadMode));
+      label();
+    });
+    app().initializedPromise.then(() => {
+      app().eventBus.on("spreadmodechanged", label);
+      label();
+    });
+    window.addEventListener("resize", () => {   // a window made narrow (or a tablet turned) goes back to single pages
+      if (!wide() && app().pdfViewer && app().pdfViewer.spreadMode === SPREAD) { app().pdfViewer.spreadMode = 0; label(); }
+    });
+  }
+
   function start() {
     status = document.getElementById("reviewStatus");
     doneBtn = document.getElementById("reviewDoneButton");
     doneBtn.addEventListener("click", finish);
     document.getElementById("reviewHelpButton").addEventListener("click", () => showHelp(false));
+    setupSpread();
     buildHelp();
     if (!reviewerName()) showHelp(true);   // the name is needed before the first save
     open();                                // load at once, while the reviewer reads the help
