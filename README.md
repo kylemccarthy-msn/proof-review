@@ -21,7 +21,7 @@ A 「見開き Spreads」 button shows two facing pages as in the printed book (
 1. script.google.com → New project → name it "MSN proof review". Paste `apps-script/Code.gs` into Code.gs. Project Settings → tick "Show appsscript.json", paste `apps-script/appsscript.json`.
 2. Run `setup` (choose it in the toolbar, Run, allow access). The log prints the Sheet link.
 3. Deploy → New deployment → Web app; Execute as **Me**, Who has access **Anyone**. Copy the web-app URL into `docs/web/config.js` (`endpoint`).
-4. The page is hosted by GitHub Pages from `docs/` on `main`: https://kylemccarthy-msn.github.io/proof-review/web/viewer.html (static files only; no book content). Put that address in Project Settings → Script properties → `PAGE_URL`. After changing `config.js`, commit and push; Pages republishes in about a minute.
+4. The page is hosted on MSN's own domain: **https://review.mustardseednetwork.jp/web/viewer** (Cloudflare Workers static assets serving `docs/`, Worker `msn-proof-review` in the media@mustardseed.network Cloudflare account; config `wrangler.jsonc`; `docs/.assetsignore` keeps local test files out). Static files only; no book content. Put that address in Project Settings → Script properties → `PAGE_URL` (used only by `makeLinks`). The old GitHub Pages address (kylemccarthy-msn.github.io/proof-review) still serves `docs/` from `main`, but `config.js` forwards it to the MSN address, so links sent before 2026-12-16 keep working. Reviewer-facing addresses must not show a personal name.
 
 ## Per book
 1. Upload the proof PDF to Drive (the same account as the script); copy its file ID.
@@ -37,7 +37,9 @@ A 「見開き Spreads」 button shows two facing pages as in the printed book (
 - Questions mode for targeted reviews (translator decisions): a panel of numbered questions that jump to the spot, with option buttons; answers saved by question id.
 
 ## Releasing a change
-GitHub Pages lets browsers cache files for 10 minutes. After changing `review.js`, `review.css` or `config.js`, bump the `?v=` on their three tags in `docs/web/viewer.html`, so reviewers get the new files at once.
+1. Bump the `?v=` on the script and style tags in `docs/web/viewer.html` (browsers may cache files for 10 minutes), so reviewers get the new files at once.
+2. `wrangler deploy` from this folder (the copy reviewers use; any recent wrangler logged in to the media@mustardseed.network account, e.g. `~/Projects/mustardseednetwork.jp/node_modules/.bin/wrangler`).
+3. Commit and push to `main` (keeps the repo and the forwarding GitHub Pages copy in step).
 
 ## English panel (optional, per book and round)
 An 「英語 English」 button opens a panel with the English original: the reviewer selects words (or just reads) and the matching English paragraph is marked. It appears only when the book's Books row has an `english_file_id`; leave it empty for a plain Japanese read.

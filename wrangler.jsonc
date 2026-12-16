@@ -1,0 +1,10 @@
+// The review page on MSN's own domain: Cloudflare Workers static assets (account media@mustardseed.network).
+// Serves docs/ exactly as GitHub Pages does. Release: `wrangler deploy` from this folder (README, "Releasing a change").
+{
+  "name": "msn-proof-review",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./docs" },
+  "routes": [{ "pattern": "review.mustardseednetwork.jp", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
