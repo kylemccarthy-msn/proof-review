@@ -53,7 +53,7 @@
     const was = keys.map((k) => [k, A.store.items.get(k)]); fn();
     if (msg) A.toast(msg, A.t.undo, () => { for (const [k, v] of was) A.store.put(v ? Object.assign({}, v) : Object.assign({}, A.store.items.get(k), { gone: true })); A.redraw(); });
   };
-  A.answer = (q, answer, more) => A.store.put(Object.assign({ key: "q:" + q.id, what: "answer", block: A.surface.place(q), question: q.why || q.kind || "", answer, base: q.cur || "", text: "", note: "", wants: false, gone: false }, more));
+  A.answer = (q, answer, more) => A.store.put(Object.assign({ key: "q:" + q.id, what: "answer", block: A.surface.place(q), question: [q.why, q.en].map(line).filter(Boolean).join(" / ") || q.kind || "", answer, base: q.cur || "", text: "", note: "", wants: false, gone: false }, more));
   A.redraw = function (id) { A.surface.redraw(id); bars(); if (!$("drawer").hidden) drawDrawer(); };
 
   A.replyView = function (i) {
@@ -61,39 +61,48 @@
     const s = { applied: A.t.applied, accepted: A.t.accepted, declined: A.t.declined }[i.status];
     return el("div", { class: "reply" }, s ? el("span", { class: "chip " + i.status }, s) : null, i.reply ? el("div", { class: "pre" }, el("b", {}, A.t.reply + ": "), i.reply) : null);
   };
-  const ansWord = (a) => ({ ok: A.t.aOk, use: A.t.aUse, edit: A.t.aEdit, own: A.t.aEdit, write: A.t.aWrite, skip: A.t.aSkip }[a] || a || "");
+  const ansWord = (a) => ({ ok: A.t.aOk, use: A.t.aUse, edit: A.t.aEdit, own: A.t.aEdit, write: A.t.aWrite, choice: A.t.aWrite, skip: A.t.aSkip }[a] || a || "");
 
   // Of the questions at one place only one stands open: the one that was tapped, or else the first without an answer. The others wait as one line each.
   A.openOf = (l) => l.find((q) => q.id === A.q) || l.find((q) => !answerOf(q)) || null;
   A.cards = function (l, open = A.openOf(l)) {
     return l.map((q) => (q === open || answerOf(q) ? A.card(q) : btn([el("span", { class: "mk q" + (q.level === "A" ? " hot" : ""), "aria-hidden": "true" }, "?"), el("span", {}, cut(ask(q), 70))], () => A.jumpQ(q), "qrow", { id: "card-" + q.id })));
   };
-  // The question in one sentence.
-  const ask = (q) => q.why || ((q.options || []).length === 1 && q.options[0].length <= 30 ? f("askUse", { s: q.options[0] }) : q.kind || q.cur || A.t.question);
+  // A question in two languages: the language of the menu comes first, the other stands under it. The first line asks, the lines after it say why.
+  const line = (s) => (s || "").split("\n")[0], after = (s) => s.split("\n").slice(1).join("\n");
+  function both(q) {
+    const own = q.why || "", en = q.en || "", o = q.options || [], say = (l) => [M.fmt(M.words[l].askUse, { s: o[0] }), l], second = A.ui !== "en" ? "en" : M.words[A.book.lang] ? A.book.lang : "en";
+    if (!own && !en && o.length === 1 && o[0].length <= 30) return A.ui === second ? [say(A.ui)] : [say(A.ui), say(second)];
+    const l = [[own, /[\u3040-\u30ff]/.test(own) ? "ja" : A.book.lang], [en, "en"]].filter((x) => x[0]); return A.ui === "en" ? l.reverse() : l;
+  }
+  const ask = (q) => line((both(q)[0] || [])[0]) || q.kind || q.cur || A.t.question;
   // Questions of one group are one decision (a spelling, a term): the same answer can go to the rest of them at once.
-  const rest = A.rest = (q, a) => (q.group && (/^(ok|skip)$/.test(a.answer) || (a.answer === "use" && q.options.length === 1)) ? A.openQs().filter((x) => x.group === q.group && (a.answer !== "use" || (x.options || []).length === 1)) : []);
+  const rest = A.rest = (q, a) => (q.group && (/^(ok|skip|choice)$/.test(a.answer) || (a.answer === "use" && q.options.length === 1)) ? A.openQs().filter((x) => x.group === q.group && (a.answer !== "use" || (x.options || []).length === 1)) : []);
   function answerAll(l, a) {
-    const word = (x) => (a.answer === "use" ? x.options[0] : ""), change = (x) => a.answer === "use" && A.surface.use && A.surface.use(x, word(x));
+    const word = (x) => (a.answer === "use" ? x.options[0] : a.answer === "choice" ? a.text : ""), change = (x) => a.answer === "use" && A.surface.use && A.surface.use(x, word(x));
     A.step(l.flatMap((x) => ["q:" + x.id].concat((change(x) || { keys: [] }).keys)), () => { for (const x of l) { const c = change(x); if (c) c.run(); A.answer(x, a.answer, { text: word(x) }); } }, `${A.t.recorded} (${l.length})`); A.redraw();
   }
+
+  const keep = (q) => ((q.options || []).length && q.cur && q.cur.length <= 24 ? f("keep", { s: q.cur }) : A.t.ok);
 
   // One question, open or answered. On the text page it stands under its paragraph, on the PDF page in the side panel.
   A.card = function (q) {
     const t = A.t, a = answerOf(q), id = "card-" + q.id, anchor = A.surface.anchor(q), again = () => A.redraw(anchor);
     if (A.form && A.form.q === q.id) return el("div", { class: "card q", id }, qText(q), A.formView());
     if (a) {
-      const words = a.answer === "own" || (a.answer === "use" && (q.options || []).length !== 1) || (a.answer === "use" && A.surface.kind === "text") ? a.text : "";
+      const words = /^(own|choice)$/.test(a.answer) || (a.answer === "use" && (q.options || []).length !== 1) || (a.answer === "use" && A.surface.kind === "text") ? a.text : "";
       const more = rest(q, a);
-      return el("div", { class: "card done", id }, el("p", { class: "k" }, cut(ask(q), 120)),
-        el("p", {}, "✓ ", el("b", {}, ansWord(a.answer)), words ? el("span", { class: "pre", lang: A.book.lang }, "　" + words) : null, a.note ? el("span", { class: "pre" }, (a.answer === "write" ? ": " : "　") + a.note) : null, a.wants && !a.reply ? el("span", { class: "k" }, "・" + t.wants) : null),
+      return el("div", { class: "card done", id }, el("p", { class: "k" }, ask(q)),
+        el("p", {}, "✓ ", el("b", {}, a.answer === "ok" ? keep(q) : ansWord(a.answer)), words ? el("span", { class: "pre", lang: A.book.lang }, "　" + words) : null, a.note ? el("span", { class: "pre" }, (a.answer === "write" ? ": " : "　") + a.note) : null, a.wants && !a.reply ? el("span", { class: "k" }, "・" + t.wants) : null),
         btn(t.change, () => { const c = a.answer === "use" && A.surface.unuse && A.surface.unuse(q, a.text); A.step(["q:" + q.id].concat(c ? c.keys : []), () => { if (c) c.run(); A.store.put(Object.assign({}, a, { gone: true })); }); again(); focusCard(q); }, "link"), a.note || a.answer === "own" ? null : btn(t.addNote, () => A.openForm({ kind: "note", anchor, q: q.id }), "link"), more.length ? btn(f("sameAll", { n: more.length, s: q.group }), () => answerAll(more, a), "same") : null, A.replyView(a));
     }
     const pick = (ans, more, keys, fn) => { A.step(["q:" + q.id].concat(keys || []), () => { if (fn) fn(); A.answer(q, ans, more); }, t.recorded); A.q = lastQ = q.id; again(); };
     A.pick = pick;
     // The likely answers are buttons; the rest are links under them.
     const options = q.options || [], fix = (c) => (A.surface.canFix(q) ? btn(t.fix, () => A.surface.fix(q), c) : null);
+    if (q.choices) return el("div", { class: "card q", id }, qText(q), el("div", { class: "choices" }, q.choices.map((c) => btn(c, () => pick("choice", { text: c })))), el("div", { class: "more" }, btn(t.write, () => A.openForm({ kind: "write", anchor, q: q.id }), "link"), btn(t.skip, () => pick("skip"), "link")));
     return el("div", { class: "card q", id }, qText(q), el("div", { class: "choices" },
-      btn(t.ok, () => pick("ok")),
+      btn(keep(q), () => pick("ok")),
       options.map((o) => btn(q.options.length === 1 && o.length > 30 ? t.aUse : f("use", { s: cut(o, 60) }), () => { const e = A.surface.use && A.surface.use(q, o); pick("use", { text: o }, e ? e.keys : [], e && e.run); })),
       options.length ? null : fix("")), el("div", { class: "more" }, options.length ? fix("link") : null,
       btn(t.write, () => A.openForm({ kind: "write", anchor, q: q.id }), "link"), btn(t.skip, () => pick("skip"), "link")));
@@ -105,9 +114,10 @@
   }
   A.marked = marked;
   function qText(q) {
-    const t = A.t, long = (q.options || []).some((o) => o.length > 30), cur = A.surface.shows(q) && !long ? "" : q.cur;
+    const t = A.t, long = (q.options || []).some((o) => o.length > 30), cur = A.surface.shows(q) && !long ? "" : q.cur, [[main, ml] = [], [other, ol] = []] = both(q);
     return [el("p", { class: "k" }, q.level === "A" ? el("b", { class: "hot" }, t.hot) : null, [t.question, A.surface.label(q), q.kind].filter(Boolean).join("・")),
-      el("h3", { class: "pre" }, ask(q)), q.src && !A.surface.shows(q, "src") ? el("p", { class: "k" }, t.original + ": " + q.src) : null,
+      el("h3", ml ? { lang: ml } : {}, ask(q)), main && after(main) ? el("p", { class: "pre", lang: ml }, after(main)) : null,
+      other ? el("div", { class: "alt", lang: ol }, el("p", {}, line(other)), after(other) ? el("p", { class: "pre" }, after(other)) : null) : null, q.src && !A.surface.shows(q, "src") ? el("p", { class: "k" }, t.original + ": " + q.src) : null,
       cur ? [el("p", { class: "k" }, t.now), el("blockquote", { lang: q.lang || A.book.lang }, cur)] : null,
       long ? q.options.map((o) => [el("p", { class: "k" }, t.suggestion), el("blockquote", { class: "sug", lang: q.lang || A.book.lang }, marked(q.cur || "", o))]) : null];
   }
@@ -153,7 +163,7 @@
     const t = A.t, anchor = A.surface.anchorOf(o), q = o.what === "answer" && A.questions.find((x) => "q:" + x.id === o.key), box = el("div", { class: "card other" }, el("p", { class: "k" }, el("b", {}, o.reviewer), "・" + ({ edit: t.changed, fix: t.changed, comment: t.comment, answer: ansWord(o.answer) }[o.what] || "")));
     if (o.what === "edit" || o.what === "fix") box.append(el("p", { class: "pre", lang: A.book.lang }, marked(o.base || "", o.text)));
     if (o.whole) box.append(el("p", {}, `${t.wholeOn} (${o.whole.from} → ${o.whole.to})`));
-    if (q || o.question) box.append(el("p", { class: "k" }, q ? q.why || q.kind : o.question)); if (o.what === "answer" && o.text) box.append(el("p", { class: "pre", lang: A.book.lang }, o.text));
+    if (q || o.question) box.append(el("p", { class: "k" }, q ? ask(q) : o.question)); if (o.what === "answer" && o.text) box.append(el("p", { class: "pre", lang: A.book.lang }, o.text));
     if (o.what === "comment" && o.quote) box.append(el("blockquote", { lang: A.book.lang }, cut(o.quote, 160))); if (o.note) box.append(el("p", { class: "pre" }, o.note));
     if (o.wants && !o.reply) box.append(el("p", {}, el("span", { class: "chip" }, t.wants)));
     const r = A.replyView(o); if (r) box.append(r);
@@ -218,7 +228,7 @@
     if (tab === "ch") { A.surface.contents(list); if (!A.surface.nextPart() || A.surface.kind === "pdf") list.append(el("p", {}, btn(A.store.get("d:book") ? "✓ " + t.allDone : t.finishBook, () => { closeDrawer(); finish(); }, "main"))); }
     if (tab === "q") {
       const all = A.questions.filter(mine), done = all.filter(answerOf), open = all.filter((q) => !answerOf(q)); if (!all.length) list.append(el("p", {}, t.noQ));
-      for (const q of sorted(open).concat(sorted(done))) { const a = answerOf(q); list.append(btn([el("span", { class: "k" }, [a ? "✓ " + ansWord(a.answer) : t.unanswered, q.level === "A" ? t.hot : "", A.surface.label(q, true)].filter(Boolean).join("・")), cut(q.why || q.kind || q.cur || "", 90)], () => A.jumpQ(q), "item")); }
+      for (const q of sorted(open).concat(sorted(done))) { const a = answerOf(q); list.append(btn([el("span", { class: "k" }, [a ? "✓ " + ansWord(a.answer) : t.unanswered, q.level === "A" ? t.hot : "", A.surface.label(q, true)].filter(Boolean).join("・")), cut(ask(q), 90)], () => A.jumpQ(q), "item")); }
     }
     if (tab === "mine") {
       const all = A.items(/^(edit|fix|comment|answer)$/).sort((a, b) => (b.repliedAt || 0) - (a.repliedAt || 0) || b.at - a.at); if (!all.length) list.append(el("p", {}, t.none)); else list.append(el("p", {}, btn(t.copy, copyAll)));

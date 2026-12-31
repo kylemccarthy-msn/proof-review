@@ -22,14 +22,31 @@ Review the words as **text** first and the look as a **PDF** later. Changing a s
 The book can be in any language. The menus are in Japanese, English, Chinese, Portuguese and Korean (`&lang=ja|en|zh|pt|ko`, or the choice on the first screen).
 
 ## Questions
-A question list is a sheet saved as CSV or TSV. The columns are recognised by their headings; useful ones are Page (or Paragraph), Current text, Suggestion, Note. 
+A question list is a sheet saved as CSV or TSV. The columns are recognised by their headings; useful ones are Page (or Paragraph), Current text, Suggestion, Question (Japanese), Question (English), Choices, Note. 
 **The text comes first.** The page reads like a book: a question is a yellow underline and a small "?" in the margin. It opens under its paragraph when it is tapped, one at a time, with one-tap answers: keep it, use the suggestion, change the text, write an answer, not sure. A corrected paragraph reads clean, with a green bar beside it; tapping it shows what was changed. A reader can go through a chapter first and answer afterwards with "Next question", or hide the marks altogether (**Aa** > "Hide question marks"). On a laid-out book the questions stand in the panel beside the page.
 
-- **Write each question as one short sentence in the reviewer's language.** It is shown exactly as it is in the sheet; adding a book says how many are in another language.
+- **Every question is clear and in two languages**: see below. Adding a book says how many are not.
 - Rows with the same **Group** (for example one spelling used in ten places) are one decision: after answering one, "Same answer for the other 9" answers the rest.
 - Each question is for **reviewers** or for the **publisher** only. Rows that already have a decision are left out.
-- Columns the tool does not know are shown to the publisher only.
+- A **Note** beside a question column, and any column the tool does not know, is shown to the publisher only.
 - A new file replaces the questions. Answers already given stay.
+
+### How to write a question
+The reviewer has only the page in front of them, not the sheet, the house rules or the earlier discussion.
+
+1. **One question, one sentence, on the first line.** It can be answered by choosing, and ends with a question mark (か。 in Japanese). Not "Spelling mixed, see p. 12", but "Which spelling should the whole book use: 「すべて」 or 「全て」?"
+2. **Show the actual words**, the present ones and the suggested ones, instead of describing them. No grammar terms, abbreviations or row numbers.
+3. **The reason on the next line, one or two short sentences**, only if it helps to decide. If the point is the meaning, give the original words.
+4. **Both languages**, the reviewer's and English, each complete and saying the same. Leave one out only when nobody needs it.
+5. **The same point in ten places is one question.** Name the places in the reason, or use Group.
+6. **Only what this person can answer.** Bible references, titles, facts, layout and house rules go to the publisher.
+7. **If "keep it" and "use the suggestion" do not answer it, give the answers** under Choices, for example `直す / Change it || このまま / Leave it`.
+
+| Page | For | Type | Current text | Suggestion | Choices | Question (Japanese) | Question (English) | Note |
+|---|---|---|---|---|---|---|---|---|
+| 12 | reviewer | 表記 / Spelling | 要点 | 中心 | | 「要点」と「中心」、どちらがわかりやすいですか。 | Which is easier to understand: 「要点」 or 「中心」? | only the publisher sees this |
+
+The reason goes in the same cell as the question, after a line break. The language of the menu comes first on the page, the other one stands under it.
 
 ## Going live
 Needs Node 20 or later and the Cloudflare account that already serves review.mustardseednetwork.jp.

@@ -83,12 +83,14 @@
     ["done", /^(decision|decided|final( wording| text)?|resolution|answer|answered|決定|最終|回答|决定|decisão)$/], ["to", /^(to|for|who|addressee|owner|asked|ask|asks|for whom|宛先|担当)$/], ["state", /^(status|state|open|settled|resolved|状態|状态)$/], ["level", /^(severity|level|priority|grade|importance|重要度|优先级|prioridade)$/],
     ["same", /^(group|same decision|グループ|组|組|grupo|그룹)$/], ["group", /^(section|chapter|lesson|章|課|课|seção|lição)$/], ["kind", /^(kind|type|category|topic|種類|类型|tipo)$/], ["src", /^(english( text)?|source( text)?|original( text)?|en|原文|英語|英文|inglês)$/],
     ["cur", /^(current( (text|wording|translation|ja|japanese|chinese|portuguese|korean|english))?|(the )?text( now)?|now|translation|japanese|chinese|portuguese|korean|ja|zh|pt|ko|今の訳|現在|訳|译文|现在的文字|texto atual|tradução)$/],
-    ["options", /^(suggest(ion|ions|ed)?( (text|wording))?|options?|alternatives?|propos(ed|al)( (text|wording))?|recommend(ation|ed)?( (text|wording))?|案|提案|建议|sugestão|proposta)$/], ["why", /^(notes?|query|question|comments?|issue|why|reason|point to decide|what to decide|質問|メモ|コメント|问题|说明|nota|pergunta|motivo)$/]];
+    ["options", /^(suggest(ion|ions|ed)?( (text|wording))?|options?|alternatives?|propos(ed|al)( (text|wording))?|recommend(ation|ed)?( (text|wording))?|案|提案|建议|sugestão|proposta)$/], ["choices", /^(choices?|answers to choose from|選択肢|选项|선택지|escolhas)$/],
+    ["en", /^((question|query|note|point to decide) ?\(?(en|english|英語)\)?|english (question|note)|質問 ?[(（]?(英語|英|en)[)）]?)$/], ["why", /^(question|query|質問|问题|질문|pergunta|point to decide|what to decide)( ?[(（]?(ja|japanese|日本語|zh|chinese|中文|pt|portuguese|português|ko|korean|한국어)[)）]?)?$/], ["note", /^(notes?|comments?|issue|why|reason|メモ|コメント|说明|nota|motivo)$/]];
   const SETTLED = /^(settled|closed?|resolved|done|answered|fixed|applied|済|解決|已解决)/i, OPEN = /^(open|pending|unresolved|new|未)/i, PUB = /publisher|editor|owner|発行|編集|出版/i, REV = /review|reader|translator|native|校閲|校正|翻訳|査読|审阅|译者|revisor/i;
   function columns(rows, ids) {
     const w = Math.max(...rows.map((r) => r.length)), low = rows[0].map((c) => c.toLowerCase().replace(/[_\s]+/g, " ").replace(/[:：]$/, "").trim()), col = {}, extra = [], done = [], DONE = NAMES.find((n) => n[0] === "done")[1];
     for (const [n, re] of NAMES) { const i = low.findIndex((c, i) => re.test(c) && !Object.values(col).includes(i)); if (i >= 0) col[n] = i; }
     const head = Object.keys(col).length >= 2 && !rows[0].some((c) => ids.has(c)), body = head ? rows.slice(1) : rows;
+    if ("note" in col) { if (!("why" in col || "en" in col)) col.why = col.note; delete col.note; }   // a note is the question only where no column is called that; otherwise it is internal
     if (!head) for (const k of Object.keys(col)) delete col[k]; else low.forEach((c, i) => { if (c && !Object.values(col).includes(i)) (DONE.test(c) ? done : extra).push([rows[0][i], i]); });
     const tests = { block: (c) => ids.has(c), state: (c) => c.length < 20 && (SETTLED.test(c) || OPEN.test(c)), to: (c) => c.length < 30 && (PUB.test(c) || REV.test(c)), level: (c) => /^[ABC]$/.test(c) }, all = [...Array(w).keys()], free = () => all.filter((i) => !Object.values(col).includes(i));
     for (const [n, t] of Object.entries(tests)) if (!(n in col)) for (const i of free()) { const c = body.map((r) => r[i]).filter(Boolean); if (c.length && (c.filter(t).length > c.length * 0.6 || (n === "to" && c.some(t) && new Set(c).size < 5 && c.every((x) => x.length < 30)))) { col[n] = i; const e = extra.findIndex((x) => x[1] === i); if (e >= 0) extra.splice(e, 1); break; } }
@@ -100,18 +102,20 @@
     const seen = o.seen || new Set(), ids = o.ids || new Set(); if (!rows.length) return { questions: [], report: ["empty"] };
     const { col, body, head, extra, done } = columns(rows, ids), out = [], n = { done: 0, nobody: 0, nopage: 0 };
     for (const r of body) {
-      const g = (k) => (k in col ? r[col[k]] || "" : ""); let why = g("why"), level = g("level"), id = g("id"); const m = /^([ABC])\s*[:：]\s*/.exec(why); if (m) { level = m[1]; why = why.slice(m[0].length); }
+      const g = (k) => (k in col ? r[col[k]] || "" : ""); let why = g("why"), en = g("en"), level = g("level"), id = g("id"); const m = /^([ABC])\s*[:：]\s*/.exec(why); if (m) { level = m[1]; why = why.slice(m[0].length); }
       if (g("done") || done.some((d) => r[d[1]]) || SETTLED.test(g("state"))) { n.done++; continue; }
-      const cur = g("cur"), src = g("src"); if (!(why || cur || src || g("options"))) continue;
-      const to = PUB.test(g("to")) ? "publisher" : REV.test(g("to")) ? "reviewer" : g("to") ? "publisher" /* a name: somebody of ours */ : (n.nobody++, o.to || "publisher"); if (to === "publisher") for (const [name, i] of extra) if (r[i]) why += (why ? "\n" : "") + name + ": " + r[i];
+      const cur = g("cur"), src = g("src"); if (!(why || en || cur || src || g("options"))) continue;
+      const to = PUB.test(g("to")) ? "publisher" : REV.test(g("to")) ? "reviewer" : g("to") ? "publisher" /* a name: somebody of ours */ : (n.nobody++, o.to || "publisher"); if (to === "publisher") { const x = extra.filter((e) => r[e[1]]).map((e) => e[0] + ": " + r[e[1]]); if (en) en = [en, ...x].join("\n"); else why = [why, ...x].filter(Boolean).join("\n"); }
       const pg = /\d+/.exec(g("pdf") || g("page")), block = g("block") || (ids.has(id) ? id : "");
       if (!id || id === block) id = (block || (pg ? "p" + pg[0] : "")) + "-q" + hash([g("kind"), src, cur, src || cur ? "" : why].join("|")); if (o.group) id = o.group + "-" + id; while (seen.has(id)) id += "x"; seen.add(id);
-      const q = { id, to, level: /^(a|1|high|must|urgent|critical|高|重要|alta)/i.test(level) ? "A" : "", kind: [g("group"), g("same"), g("kind")].filter(Boolean).join("・"), why, cur, src, options: g("options").split(/\s*(?:\|\||｜)\s*/).filter((x) => x && x !== cur) };
+      const q = { id, to, level: /^(a|1|high|must|urgent|critical|高|重要|alta)/i.test(level) ? "A" : "", kind: [g("group"), g("same"), g("kind")].filter(Boolean).join("・"), why, cur, src, options: g("options").split(/\s*(?:\|\||｜)\s*/).filter((x) => x && x !== cur) }; if (en) q.en = en; if (g("choices")) q.choices = g("choices").split(/\s*(?:\|\||｜)\s*/).filter(Boolean);
       if (g("same")) q.group = g("same"); if (block) q.block = block; if (pg) q.page = Number(pg[0]) + (g("pdf") ? 0 : o.offset || 0); if (!pg && !block) n.nopage++; out.push(q);
     }
-    const report = [`${out.length} open questions (${out.filter((q) => q.to === "reviewer").length} for reviewers, ${out.filter((q) => q.to === "publisher").length} for you)` + (n.done ? `, ${n.done} already decided and left out` : ""), "Columns " + (head ? "by heading: " : "by content: ") + Object.entries(col).sort((a, b) => a[1] - b[1]).map(([k, i]) => `${head ? rows[0][i] : i + 1} = ${{ cur: "current text", src: "original", why: "note", options: "suggestion", done: "decision", kind: "type", same: "one decision for all rows of the group", pdf: "PDF page", to: "for whom" }[k] || k}`).join(", ") + (extra.length ? `. Other columns (${extra.map((x) => x[0]).join(", ")}) are shown only to you, never to reviewers` : "")];
-    const own = { ja: [/[\u3040-\u30ff]/, "Japanese"], zh: [/[\u4e00-\u9fff]/, "Chinese"], ko: [/[\uac00-\ud7af]/, "Korean"] }[(o.lang || "").slice(0, 2)], other = own ? out.filter((q) => q.to === "reviewer" && q.why && !own[0].test(q.why.replace(/[「“"『][^」”"』]*[」”"』]/g, ""))).length : 0;   // quoted words do not count
-    if (other) report.push(`${other} questions for reviewers are not written in ${own[1]}. Reviewers see them exactly as they are, so translate them first if your reviewers would not read them easily`);
+    const report = [`${out.length} open questions (${out.filter((q) => q.to === "reviewer").length} for reviewers, ${out.filter((q) => q.to === "publisher").length} for you)` + (n.done ? `, ${n.done} already decided and left out` : ""), "Columns " + (head ? "by heading: " : "by content: ") + Object.entries(col).sort((a, b) => a[1] - b[1]).map(([k, i]) => `${head ? rows[0][i] : i + 1} = ${{ cur: "current text", src: "original", why: "question", en: "question in English", choices: "answers to choose from", options: "suggestion", done: "decision", kind: "type", same: "one decision for all rows of the group", pdf: "PDF page", to: "for whom" }[k] || k}`).join(", ") + (extra.length ? `. Other columns (${extra.map((x) => x[0]).join(", ")}) are shown only to you, never to reviewers` : "")];
+    const own = { ja: [/[\u3040-\u30ff]/, "Japanese"], zh: [/[\u4e00-\u9fff]/, "Chinese"], ko: [/[\uac00-\ud7af]/, "Korean"] }[(o.lang || "").slice(0, 2)], asked = out.filter((q) => q.to === "reviewer" && (q.why || q.en)), bare = (s) => (s || "").replace(/[「“"『][^」”"』]*[」”"』]/g, "");   // quoted words do not count
+    const say = (l, what) => { if (l.length) report.push(`${l.length} of ${asked.length} questions for reviewers ${what}`); };
+    if (own) { say(asked.filter((q) => !own[0].test(bare(q.why))), `are not in ${own[1]}`); say(asked.filter((q) => !q.en && own[0].test(bare(q.why))), 'have no English version (a column "Question (English)")'); }
+    say(asked.filter((q) => ![q.why, q.en].some((s) => /[?？]|か。?$|吗。?$/.test((s || "").split("\n")[0]))), "do not ask anything: the first line should be one question");
     if (n.nobody && "to" in col) report.push(`${n.nobody} do not say who should answer`); if (n.nopage) report.push(`${n.nopage} have no page; they are shown at the start`);
     return { questions: out, report };
   }
@@ -178,7 +182,7 @@
   }
 
   // ---------- out: spreadsheet ----------
-  const WHAT = { edit: "edit", fix: "edit", comment: "comment", answer: "answer", "chapter done": "chapter finished", "book done": "book finished" }, ANS = { ok: "fine as it is", use: "use the suggestion", edit: "edited the text", own: "own wording", write: "written answer", skip: "not sure" };
+  const WHAT = { edit: "edit", fix: "edit", comment: "comment", answer: "answer", "chapter done": "chapter finished", "book done": "book finished" }, ANS = { ok: "fine as it is", use: "use the suggestion", edit: "edited the text", own: "own wording", choice: "chose", write: "written answer", skip: "not sure" };
   function csv(items) {
     const cell = (s) => { s = String(s ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };   // never let a sheet run a comment as a formula
     const rows = [["place", "chapter", "reviewer", "what", "question", "answer", "before", "after", "note", "wants a reply", "reply", "status", "date"]];

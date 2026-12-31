@@ -14,51 +14,55 @@
    "block": "s1-b004",
    "to": "reviewer",
    "level": "",
-   "kind": "言い回し",
-   "why": "英語の決まり文句です。「王様」のまま残すと、子ども向けに聞こえるかもしれません。どちらが自然ですか。",
+   "kind": "言い回し / Wording",
+   "why": "「王様である」と「何より大切である」、どちらが自然ですか。\n英語の決まり文句です。「王様」のままだと、子ども向けに聞こえるかもしれません。",
    "options": [
     "何より大切である"
    ],
    "cur": "王様である",
-   "src": "Context Is King"
+   "src": "Context Is King",
+   "en": "Which sounds more natural: 「王様である」 or 「何より大切である」?\nIt is an English set phrase. 「王様」 may sound like a children’s book."
   },
   {
    "id": "s1-b005-qa",
    "block": "s1-b005",
    "to": "reviewer",
    "level": "",
-   "kind": "用語",
-   "why": "main point を本全体で「要点」と訳しています。読者にわかりやすいことばでしょうか。",
+   "kind": "用語 / Key word",
+   "why": "この本の大事なことばです。「要点」はわかりやすいですか。\n英語は main point です。選んだことばは、本全体で使います。",
    "options": [
     "言いたいこと",
     "中心の主張"
    ],
    "cur": "要点",
-   "src": "main point"
+   "src": "main point",
+   "en": "This is a key word of the book. Is 「要点」 easy to understand?\nThe English is “main point”. The word you choose will be used in the whole book."
   },
   {
    "id": "s1-b006-qa",
    "block": "s1-b006",
    "to": "reviewer",
    "level": "A",
-   "kind": "意味",
-   "why": "原文は、読者が自分から旧約聖書を開くように促す、という意味です。「開かせる」は強すぎませんか。",
+   "kind": "意味 / Meaning",
+   "why": "「開かせる」は、少し強すぎますか。\n英語は、読者が自分から旧約聖書を開くように、やさしく促す意味です。",
    "options": [
     "読者に旧約聖書を開くように促す合図"
    ],
    "cur": "読者に旧約聖書を開かせるための合図",
-   "src": "a signal to the reader"
+   "src": "a signal to the reader",
+   "en": "Is 「開かせる」 (“make them open”) a little too strong?\nThe English gently invites readers to open the Old Testament themselves."
   },
   {
    "id": "s2-b002-qa",
    "block": "s2-b002",
    "to": "reviewer",
    "level": "",
-   "kind": "トーン",
-   "why": "少しきつく聞こえますか。英語にも軽いユーモアがあります。",
+   "kind": "語調 / Tone",
+   "why": "この言い方は、きつく聞こえますか。\n英語には軽いユーモアがあります。",
    "options": [],
    "cur": "独り言と変わらない",
-   "src": "no better than talking to yourself"
+   "src": "no better than talking to yourself",
+   "en": "Does this sound harsh?\nThe English has a light touch of humor."
   },
   {
    "id": "s2-b003-qa",
@@ -66,10 +70,11 @@
    "to": "publisher",
    "level": "",
    "kind": "For the publisher",
-   "why": "Is this the author’s grandfather on the father’s or the mother’s side? Japanese does not need it, but the notes might.",
+   "why": "",
    "options": [],
    "cur": "祖父は",
-   "src": "My grandfather"
+   "src": "My grandfather",
+   "en": "Is this the author’s grandfather on the father’s or the mother’s side?\nJapanese does not need it, but the notes might."
   }
  ],
  "text": {

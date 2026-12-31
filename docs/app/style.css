@@ -84,6 +84,7 @@ del { color: var(--red); background: #fdebe9; text-decoration: line-through; }
 .card textarea.text { font: 16px/1.8 var(--book); }
 .card.q { background: #fffdf6; border-color: #ead9a0; border-left: 4px solid var(--ask-line); }
 .card.q h3 { margin: 0 0 8px; font: 600 16px/1.65 var(--ui); } .card.q .k { margin-bottom: 3px; }
+.card .alt { margin: 0 0 10px; padding: 6px 0 0; border-top: 1px solid #ead9a0; font: 14px/1.6 var(--ui); color: #4b4a45; } .card .alt p { margin: 0 0 2px; } .card .alt p:first-child { font-weight: 600; }
 .card .hot { background: var(--red); color: #fff; border-radius: 5px; padding: 1px 7px; margin-right: 8px; }
 .card .more { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 4px 0 -6px; } .blk > .edit ~ .under .choices, .blk > .edit ~ .under .more { display: none; }
 .qrow { display: flex; gap: 10px; align-items: center; width: calc(100% - 24px); margin: 0 12px 8px; text-align: left; font-weight: 400; border-color: var(--line); } .side .qrow { margin-top: 8px; }
@@ -91,7 +92,7 @@ del { color: var(--red); background: #fdebe9; text-decoration: line-through; }
 .card .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .card .choices button { text-align: left; }
 .card.done { background: #f3faf5; border-color: #c4e0cd; padding: 6px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
-.card.done > p { margin: 2px 0; } .card.done > .k { flex: 1 0 100%; width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .card.done .same { flex: 1 0 100%; margin: 2px 0 8px; text-align: left; }
+.card.done > p { margin: 2px 0; } .card.done > .k { flex: 1 0 100%; } .card.done .same { flex: 1 0 100%; margin: 2px 0 8px; text-align: left; }
 .card textarea { margin-top: 6px; }
 .reply { margin: 8px 0 4px; padding: 8px 12px; border-left: 4px solid var(--go); background: #fff; }
 .chip { display: inline-block; font-size: 13px; border-radius: 5px; padding: 1px 8px; background: #e8e6df; } .chip.accepted { background: var(--go-wash); } .chip.applied { background: var(--go); color: #fff; }
