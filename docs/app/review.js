@@ -280,7 +280,7 @@
     let o, later = null; const kept = SAMPLE ? null : await S.get(slot("book"));
     try { if (kept) { o = kept; later = load(kept); later.catch((e) => { if (e.refused) failed(e); }); } else o = await load(); } catch (e) { return failed(e); }
     if (!kept && !SAMPLE) S.update(slot("book"), () => o).catch(() => {});
-    take(o); if (!Q.get("lang") && !mem.get("msn-ui")) setUi(A.publisher ? "en" : A.book.lang.slice(0, 2));
+    take(o); if (!Q.get("lang") && !mem.get("msn-ui")) setUi(o.ui || (A.publisher ? "en" : A.book.lang.slice(0, 2)));
     if (!A.data && !A.files.pdf) return failed({ refused: true, message: "empty" });
     A.surface = (A.data ? M.textSurface : M.pdfSurface)(A);
     A.me = SAMPLE ? "sample" : mem.get(slot("name")) || (await S.get(slot("name"))) || (await askName());
