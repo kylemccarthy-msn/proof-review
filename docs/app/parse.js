@@ -81,7 +81,7 @@
   // A column is known by its heading; without headings, by what is in it. A heading nobody knows is shown inside questions for the publisher, so nothing gets lost; reviewers never see it, because it may hold internal remarks.
   const NAMES = [["id", /^(id|no\.?|#|number|query( id)?|point|番号|编号|編號|nº|n\.?º?)$/], ["block", /^(block|block id|paragraph|para|segment|段落|位置)$/], ["pdf", /^pdf ?(page|p\.?|ページ|页)$/], ["page", /^(page|pages|p\.?|pp\.?|(printed |book )?page( no\.?| number)?|folio|ページ|頁|页|页码|página|pagina|pág\.?)$/],
     ["done", /^(decision|decided|final( wording| text)?|resolution|answer|answered|決定|最終|回答|决定|decisão)$/], ["to", /^(to|for|who|addressee|owner|asked|ask|asks|for whom|宛先|担当)$/], ["state", /^(status|state|open|settled|resolved|状態|状态)$/], ["level", /^(severity|level|priority|grade|importance|重要度|优先级|prioridade)$/],
-    ["group", /^(group|section|chapter|lesson|章|課|课|seção|lição)$/], ["kind", /^(kind|type|category|topic|種類|类型|tipo)$/], ["src", /^(english( text)?|source( text)?|original( text)?|en|原文|英語|英文|inglês)$/],
+    ["same", /^(group|same decision|グループ|组|組|grupo|그룹)$/], ["group", /^(section|chapter|lesson|章|課|课|seção|lição)$/], ["kind", /^(kind|type|category|topic|種類|类型|tipo)$/], ["src", /^(english( text)?|source( text)?|original( text)?|en|原文|英語|英文|inglês)$/],
     ["cur", /^(current( (text|wording|translation|ja|japanese|chinese|portuguese|korean|english))?|(the )?text( now)?|now|translation|japanese|chinese|portuguese|korean|ja|zh|pt|ko|今の訳|現在|訳|译文|现在的文字|texto atual|tradução)$/],
     ["options", /^(suggest(ion|ions|ed)?( (text|wording))?|options?|alternatives?|propos(ed|al)( (text|wording))?|recommend(ation|ed)?( (text|wording))?|案|提案|建议|sugestão|proposta)$/], ["why", /^(notes?|query|question|comments?|issue|why|reason|point to decide|what to decide|質問|メモ|コメント|问题|说明|nota|pergunta|motivo)$/]];
   const SETTLED = /^(settled|closed?|resolved|done|answered|fixed|applied|済|解決|已解决)/i, OPEN = /^(open|pending|unresolved|new|未)/i, PUB = /publisher|editor|owner|発行|編集|出版/i, REV = /review|reader|translator|native|校閲|校正|翻訳|査読|审阅|译者|revisor/i;
@@ -95,7 +95,7 @@
     if (!head) { const f = free(); ["kind", "src", "cur", "why"].forEach((n, k) => { if (f[k] !== undefined) col[n] = f[k]; }); }
     return { col, body, head, extra, done };
   }
-  // o: { ids: Set of paragraph ids, offset: PDF page = printed page + offset, to: who answers when the file does not say, seen: Set, group }
+  // o: { lang: language of the book, ids: Set of paragraph ids, offset: PDF page = printed page + offset, to: who answers when the file does not say, seen: Set, group }
   function questions(rows, o) {
     const seen = o.seen || new Set(), ids = o.ids || new Set(); if (!rows.length) return { questions: [], report: ["empty"] };
     const { col, body, head, extra, done } = columns(rows, ids), out = [], n = { done: 0, nobody: 0, nopage: 0 };
@@ -106,10 +106,12 @@
       const to = PUB.test(g("to")) ? "publisher" : REV.test(g("to")) ? "reviewer" : g("to") ? "publisher" /* a name: somebody of ours */ : (n.nobody++, o.to || "publisher"); if (to === "publisher") for (const [name, i] of extra) if (r[i]) why += (why ? "\n" : "") + name + ": " + r[i];
       const pg = /\d+/.exec(g("pdf") || g("page")), block = g("block") || (ids.has(id) ? id : "");
       if (!id || id === block) id = (block || (pg ? "p" + pg[0] : "")) + "-q" + hash([g("kind"), src, cur, src || cur ? "" : why].join("|")); if (o.group) id = o.group + "-" + id; while (seen.has(id)) id += "x"; seen.add(id);
-      const q = { id, to, level: /^(a|1|high|must|urgent|critical|高|重要|alta)/i.test(level) ? "A" : "", kind: [g("group"), g("kind")].filter(Boolean).join("・"), why, cur, src, options: g("options").split(/\s*(?:\|\||｜)\s*/).filter((x) => x && x !== cur) };
-      if (block) q.block = block; if (pg) q.page = Number(pg[0]) + (g("pdf") ? 0 : o.offset || 0); if (!pg && !block) n.nopage++; out.push(q);
+      const q = { id, to, level: /^(a|1|high|must|urgent|critical|高|重要|alta)/i.test(level) ? "A" : "", kind: [g("group"), g("same"), g("kind")].filter(Boolean).join("・"), why, cur, src, options: g("options").split(/\s*(?:\|\||｜)\s*/).filter((x) => x && x !== cur) };
+      if (g("same")) q.group = g("same"); if (block) q.block = block; if (pg) q.page = Number(pg[0]) + (g("pdf") ? 0 : o.offset || 0); if (!pg && !block) n.nopage++; out.push(q);
     }
-    const report = [`${out.length} open questions (${out.filter((q) => q.to === "reviewer").length} for reviewers, ${out.filter((q) => q.to === "publisher").length} for you)` + (n.done ? `, ${n.done} already decided and left out` : ""), "Columns " + (head ? "by heading: " : "by content: ") + Object.entries(col).sort((a, b) => a[1] - b[1]).map(([k, i]) => `${head ? rows[0][i] : i + 1} = ${{ cur: "current text", src: "original", why: "note", options: "suggestion", done: "decision", kind: "type", pdf: "PDF page", to: "for whom" }[k] || k}`).join(", ") + (extra.length ? `. Other columns (${extra.map((x) => x[0]).join(", ")}) are shown only to you, never to reviewers` : "")];
+    const report = [`${out.length} open questions (${out.filter((q) => q.to === "reviewer").length} for reviewers, ${out.filter((q) => q.to === "publisher").length} for you)` + (n.done ? `, ${n.done} already decided and left out` : ""), "Columns " + (head ? "by heading: " : "by content: ") + Object.entries(col).sort((a, b) => a[1] - b[1]).map(([k, i]) => `${head ? rows[0][i] : i + 1} = ${{ cur: "current text", src: "original", why: "note", options: "suggestion", done: "decision", kind: "type", same: "one decision for all rows of the group", pdf: "PDF page", to: "for whom" }[k] || k}`).join(", ") + (extra.length ? `. Other columns (${extra.map((x) => x[0]).join(", ")}) are shown only to you, never to reviewers` : "")];
+    const own = { ja: [/[\u3040-\u30ff]/, "Japanese"], zh: [/[\u4e00-\u9fff]/, "Chinese"], ko: [/[\uac00-\ud7af]/, "Korean"] }[(o.lang || "").slice(0, 2)], other = own ? out.filter((q) => q.to === "reviewer" && q.why && !own[0].test(q.why.replace(/[「“"『][^」”"』]*[」”"』]/g, ""))).length : 0;   // quoted words do not count
+    if (other) report.push(`${other} questions for reviewers are not written in ${own[1]}. Reviewers see them exactly as they are, so translate them first if your reviewers would not read them easily`);
     if (n.nobody && "to" in col) report.push(`${n.nobody} do not say who should answer`); if (n.nopage) report.push(`${n.nopage} have no page; they are shown at the start`);
     return { questions: out, report };
   }

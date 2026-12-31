@@ -26,7 +26,7 @@ const run = {
     console.log(r.report.join("\n")); if ("dry-run" in opt) return; await call("file", { b: b.id, part: "text", name: opt.text.map((f) => path.basename(f)).join(", ").slice(0, 180) }, { method: "PUT", body: JSON.stringify(r.book) }); console.log("Sent.");
   },
   async questions() {
-    const b = await open(need(pos[0], "Which book?")), t = await textOf(b), ids = new Set(t ? t.chapters.flatMap((c) => c.blocks.map((x) => x.id)) : []), seen = new Set(), all = []; for (const f of need(pos.length > 1 && pos.slice(1), "Which files?")) { const r = P.questions(P.table(fs.readFileSync(f, "utf8")), { ids, seen, offset: Number(one("offset", 0)), to: one("to", "publisher") }); console.log(path.basename(f) + ": " + r.report.join("\n  ")); all.push(...r.questions); }
+    const b = await open(need(pos[0], "Which book?")), t = await textOf(b), ids = new Set(t ? t.chapters.flatMap((c) => c.blocks.map((x) => x.id)) : []), seen = new Set(), all = []; for (const f of need(pos.length > 1 && pos.slice(1), "Which files?")) { const r = P.questions(P.table(fs.readFileSync(f, "utf8")), { ids, seen, offset: Number(one("offset", 0)), to: one("to", "publisher"), lang: b.lang }); console.log(path.basename(f) + ": " + r.report.join("\n  ")); all.push(...r.questions); }
     if ("dry-run" in opt) return; const rev = Date.now().toString(36); for (let i = 0; i < Math.max(1, all.length); i += 200) await call("questions", { b: b.id }, { method: "POST", body: JSON.stringify({ rev, from: i, questions: all.slice(i, i + 200), last: i + 200 >= all.length }) }); console.log(`${all.length} sent.`);
   },
   async pull() {

@@ -93,7 +93,8 @@
       const pv = view.getPageView(n - 1); if (!pv || !pv.pdfPage) return;
       for (const q of A.questions) if (A.mine(q) && Math.abs((Number(q.page) || -9) - n) < 2 && !places.has(q.id)) { places.set(q.id, { page: Number(q.page), quads: [] }); const l = await text.locate(q); places.set(q.id, l); if (l.page !== n) drawMarks(l.page); }
       const vp = pv.viewport, layer = el("div", { class: "marks" }), put = (quads, c) => { for (const q of quads || []) { const [a, b, x, y] = onView(vp, q); layer.append(el("i", { class: c, style: `left:${(100 * Math.min(a, x)) / vp.width}%;top:${(100 * Math.min(b, y)) / vp.height}%;width:${(100 * Math.abs(x - a)) / vp.width}%;height:${(100 * Math.abs(y - b)) / vp.height}%` })); } };
-      for (const q of qOn(n)) put((places.get(q.id) || {}).quads, (A.answerOf(q) ? "qd" : "q") + (A.on === "q:" + q.id ? " now" : ""));
+      const now = n === page && (!A.on || A.on.startsWith("q:")) && (sheet || !small()) && !(A.hidden() && !A.q) ? A.openOf(qOn(n)) : null;   // the words that the open question in the panel is about
+      for (const q of qOn(n)) put((places.get(q.id) || {}).quads, (A.answerOf(q) ? "qd" : "q") + (q === now || A.on === "q:" + q.id ? " now" : ""));
       for (const i of notes()) if (pageOfItem(i) === n) put(i.quads, "m" + (A.on === i.key ? " now" : ""));
       if (A.publisher) for (const o of A.others(n)) put(o.quads, "o" + (A.on === o.reviewer + o.key ? " now" : ""));
       if (hot && hot.page === n) put(hot.quads, "hot"); if (A.form && A.form.page === n && !A.form.key) put(A.form.quads, "hot");
@@ -105,15 +106,14 @@
     // ---------- the notes panel ----------
     function drawSide() {
       const top = side.scrollTop, F = A.form, on = A.questions.find((q) => A.on === "q:" + q.id), out = [], qs = qOn(page), free = A.questions.filter((q) => A.mine(q) && !(Number(q.page) || 0));
-      if (on && !qs.includes(on)) out.push(A.card(on));
-      if (page === 1) for (const q of free) if (q !== on) out.push(A.card(q));
+      const list = (page === 1 ? free : []).concat(qs); if (on && !list.includes(on)) list.unshift(on);
       if (F && !F.q && !F.key && F.page === page) out.push(A.formView());
-      for (const q of qs) out.push(A.card(q)); for (const i of notes()) if (pageOfItem(i) === page) out.push(A.commentCard(i));
+      if (A.q || !A.hidden()) out.push(...A.cards(list)); for (const i of notes()) if (pageOfItem(i) === page) out.push(A.commentCard(i));
       if (A.publisher) for (const o of A.others(page).concat(page === 1 ? A.others(0) : [])) out.push(A.otherCard(o));
       side.textContent = ""; side.append(el("header", {}, el("b", {}, name(page)), F ? null : btn(T.pageNote, () => A.openForm({ kind: "comment", anchor: page, page, block: "p." + page, quads: [] }), "link"), small() ? btn("✕", () => showSheet(false), "x", { "aria-label": T.close }) : null), ...(out.length ? out : [el("p", { class: "k" }, T.noHere), el("p", { class: "k" }, T.hp1)]));
       side.scrollTop = top; $("page").classList.toggle("sheet", sheet || !small());
     }
-    function showSheet(on, n) { sheet = on; if (n && n !== page) { page = n; } if (!on) { A.on = ""; A.form = null; hot = null; } A.redraw(page); }
+    function showSheet(on, n) { sheet = on; if (n && n !== page) { page = n; } if (!on) { A.on = A.q = ""; A.form = null; hot = null; } A.redraw(page); }
 
     // ---------- pointing at text ----------
     const pageUnder = (x, y) => { for (const p of view._getVisiblePages().views) { const r = p.view.div.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { n: p.id, pv: p.view, r }; } return null; };
@@ -122,8 +122,8 @@
       const [x, y] = at.pv.viewport.convertToPdfPoint(ev.clientX - at.r.left, ev.clientY - at.r.top), hit = (q) => (q || []).some((b) => text.inside(b, x, y, 2));
       if (A.form && (A.form.note.trim() || (A.form.base && A.form.text !== A.form.base))) return;   // something is half written
       A.form = null; hot = null; const q = qOn(at.n).find((q) => hit((places.get(q.id) || {}).quads)), i = notes().find((i) => pageOfItem(i) === at.n && hit(i.quads)), o = A.others(at.n).find((i) => hit(i.quads)), key = i ? i.key : q ? "q:" + q.id : o ? o.reviewer + o.key : "";
-      turn(at.n); if (key && A.on !== key) { A.on = key; sheet = true; A.redraw(page); const c = $(q && !i ? "card-" + q.id : "item-" + key); if (c) c.scrollIntoView({ block: "nearest" }); return; }
-      const p = await text.paraAt(at.n, x, y); A.on = ""; if (!p) { sheet = false; A.redraw(page); return; }
+      turn(at.n); if (key && A.on !== key) { A.on = key; A.q = q && !i ? q.id : ""; sheet = true; A.redraw(page); const c = $(q && !i ? "card-" + q.id : "item-" + key); if (c) c.scrollIntoView({ block: "nearest" }); return; }
+      const p = await text.paraAt(at.n, x, y); A.on = A.q = ""; if (!p) { sheet = false; A.redraw(page); return; }
       hot = { page: at.n, quads: p.quads, text: p.text }; A.redraw(page); const [a, b, c, d] = onView(at.pv.viewport, around(p.quads)), r = at.pv.div.getBoundingClientRect();
       offer({ left: r.left + Math.min(a, c), width: Math.abs(c - a), top: r.top + Math.min(b, d), bottom: Math.min(r.top + Math.max(b, d), Math.max(ev.clientY + 40, r.top + Math.min(b, d) + 40)) }, hot);
     }
@@ -132,7 +132,7 @@
       A.selbar(rect, [btn("✎ " + T.edit, () => openIt("fix"), "main"), btn(T.comment, () => openIt("comment"))]);
     }
     function picked() {
-      const s = getSelection(); if (s.isCollapsed || !s.rangeCount) { if (!hot) A.selbar(null); return; }
+      const s = getSelection(); if (s.isCollapsed || !s.rangeCount) { if (!hot && !A.keepBar) A.selbar(null); return; }
       const n = s.getRangeAt(0), pg = (n.startContainer.nodeType === 1 ? n.startContainer : n.startContainer.parentElement).closest(".pane.main .page"), str = joinLines(String(s).split("\n")); if (!pg || !str) return;
       const pv = view.getPageView(+pg.dataset.pageNumber - 1), r = pg.getBoundingClientRect(), rows = [];
       for (const c of n.getClientRects()) { if (c.width < 1 || c.height < 2 || c.top < r.top || c.bottom > r.bottom + 2 || c.height > r.height / 2) continue; const l = rows.find((x) => Math.abs(x.top - c.top) < c.height * 0.5 && c.left < x.right + c.height * 3); if (l) { l.right = Math.max(l.right, c.right); l.left = Math.min(l.left, c.left); } else rows.push({ left: c.left, right: c.right, top: c.top, bottom: c.bottom }); }
@@ -180,12 +180,12 @@
       kind: "pdf", ready: false, stale: false, stop() {}, busy: () => false, canFix: (q) => !!q.cur, fix: (q) => A.openForm({ kind: "own", anchor: me.anchor(q), q: q.id, base: q.cur, text: q.cur }), current: () => { const q = A.questions.find((x) => "q:" + x.id === A.on); return q ? me.order(q) : -1; }, here: () => (page > 1 ? page : 0),
       order: (q) => (places.get(q.id) || {}).page ?? (Number(q.page) || 0), orderItem: (i) => me.anchorOf(i), place: (q) => (me.order(q) ? "p." + me.order(q) : ""), anchor: (q) => me.order(q), anchorOf: (i) => pageOfItem(i) || (qOf(i) ? me.order(qOf(i)) : 0), anchorName: (F) => "p" + F.page,
       label: (q) => (me.order(q) ? name(me.order(q)) : ""), itemLabel: (i) => { const n = me.anchorOf(i); return n ? name(n) : ""; }, shows: (q, what) => what !== "src" && !!((places.get(q.id) || {}).quads || []).length && q.cur.length < 60 && !(q.options || []).length, plain: (s) => s || "",
-      redraw() { if (!view) return; drawSide(); drawAll(); follow(); }, where: () => (doc ? `${name(page)} / ${doc.numPages}` : A.title()), nextPart: () => null, goNext() {}, position: () => ({ page }),
+      redraw() { if (!view) return; drawSide(); drawAll(); follow(); }, where: () => (doc ? `${name(page)} / ${doc.numPages}` : A.title()), nextPart: () => null, left: () => A.openQs(), after: () => null, position: () => ({ page }),
       labels() { const b = $("orig"); b.hidden = !refs.length; b.textContent = refs.length === 1 ? refName(refs[0]) : T.original; b.setAttribute("aria-pressed", String(!!refNow)); }, original() { openRef(refNow ? "" : refs[0]); },
       size() {
         const z = (k) => () => { view.auto = false; view.currentScale = Math.max(0.3, Math.min(5, view.currentScale * k)); }, bar = [btn("−", z(1 / 1.2)), btn("＋", z(1.2)), btn("↔", () => { view.auto = true; view.currentScaleValue = "page-width"; }, "", { "aria-label": "100%" })];
-        if (innerWidth >= 1000) bar.push(btn(spread() ? T.single : T.spread, () => { mem.set("msn-spread", spread() ? "0" : "1"); const p = page; view.spreadMode = spread(); view.auto = true; view.currentScaleValue = "page-width"; view.currentPageNumber = p; A.selbar(null); }));
-        A.selbar($("selbar").hidden ? $("size").getBoundingClientRect() : null, bar);
+        if (innerWidth >= 1000) bar.push(btn(spread() ? T.single : T.spread, () => { mem.set("msn-spread", spread() ? "0" : "1"); const p = page; view.spreadMode = spread(); view.auto = true; view.currentScaleValue = "page-width"; view.currentPageNumber = p; A.selbar(null); })); bar.push(A.marksButton(() => A.selbar(null)));
+        A.selbar($("selbar").hidden ? $("size").getBoundingClientRect() : null, bar, true);
       },
       escape() { A.selbar(null); if (hot || A.on || (A.form && !A.form.note.trim() && A.form.text === A.form.base)) showSheet(false); }, touch(c) { if (A.on === c.key) return; A.on = c.key; scrollToMark(me.anchorOf(c), c.quads); A.redraw(); },
       async toQuestion(q) { sheet = true; hot = null; if (!places.has(q.id)) places.set(q.id, await text.locate(q)); const l = places.get(q.id); if (l.page) scrollToMark(l.page, l.quads); A.redraw(); },

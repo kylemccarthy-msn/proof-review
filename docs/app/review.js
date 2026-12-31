@@ -21,7 +21,7 @@
   const btn = (label, fn, cls, extra) => el("button", Object.assign({ type: "button", class: cls, onclick: (ev) => { ev.stopPropagation(); fn(ev); } }, extra), label);
 
   // What the surfaces use. `t` are the words in the chosen language; f() fills in {n} and {s}.
-  const A = { M, S, $, el, btn, hash, cut, mem, API, BOOK, KEY, SAMPLE, book: null, files: {}, questions: [], store: null, me: "", publisher: false, version: "", ui: "ja", t: M.words.ja, form: null, on: "", last: "", showing: "", surface: null };
+  const A = { M, S, $, el, btn, hash, cut, mem, API, BOOK, KEY, SAMPLE, book: null, files: {}, questions: [], store: null, q: "", me: "", publisher: false, version: "", ui: "ja", t: M.words.ja, form: null, on: "", last: "", showing: "", surface: null };
   const f = (k, v) => M.fmt(A.t[k], v); A.f = f;
   function setUi(l) { A.ui = M.words[l] ? l : "en"; A.t = M.words[A.ui]; document.documentElement.lang = A.ui; }
   A.title = () => (A.ui !== "ja" && A.ui !== A.book.lang && A.book.title_en) || A.book.title;
@@ -33,10 +33,16 @@
   const sorted = (l) => l.slice().sort((a, b) => A.surface.order(a) - A.surface.order(b) || A.questions.indexOf(a) - A.questions.indexOf(b));
   A.items = (what) => [...A.store.items.values()].filter((i) => !i.gone && (!what || what.test(i.what)));
 
+  // Marks can be hidden for a first reading without our questions. The switch stands beside the text size.
+  A.hidden = () => mem.get("msn-marks") === "0";
+  A.marksButton = (after) => (A.questions.some(mine) ? btn(A.hidden() ? A.t.marksOn : A.t.marksOff, () => { mem.set("msn-marks", A.hidden() ? "1" : "0"); hideMarks(); A.q = ""; A.redraw(); after(); }) : null);
+  const hideMarks = () => document.body.classList.toggle("nomarks", A.hidden());
+
   // Buttons for the marked words: beside them with a mouse; above the bottom bar on a touch screen, where the system puts its own menu beside them.
-  A.selbar = function (rect, buttons) {
-    const e = $("selbar"); if (!rect) { e.hidden = true; return; }
-    e.textContent = ""; e.append(...buttons); e.hidden = false; const touch = matchMedia("(pointer: coarse)").matches; e.classList.toggle("low", touch);
+  // `keep`: it was opened with a button (text size), so it does not close when no words are marked.
+  A.selbar = function (rect, buttons, keep) {
+    const e = $("selbar"); A.keepBar = !!rect && !!keep; if (!rect) { e.hidden = true; return; }
+    e.textContent = ""; e.append(...buttons.filter(Boolean)); e.hidden = false; const touch = matchMedia("(pointer: coarse)").matches; e.classList.toggle("low", touch);
     if (touch) { e.style.left = e.style.top = ""; return; }
     const w = e.offsetWidth, h = e.offsetHeight; e.style.left = Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)) + "px"; e.style.top = Math.min(innerHeight - h - 76, rect.bottom + h + 90 < innerHeight ? Math.max(60, rect.bottom + 8) : Math.max(60, rect.top - h - 8)) + "px";
   };
@@ -57,23 +63,40 @@
   };
   const ansWord = (a) => ({ ok: A.t.aOk, use: A.t.aUse, edit: A.t.aEdit, own: A.t.aEdit, write: A.t.aWrite, skip: A.t.aSkip }[a] || a || "");
 
+  // Of the questions at one place only one stands open: the one that was tapped, or else the first without an answer. The others wait as one line each.
+  A.openOf = (l) => l.find((q) => q.id === A.q) || l.find((q) => !answerOf(q)) || null;
+  A.cards = function (l, open = A.openOf(l)) {
+    return l.map((q) => (q === open || answerOf(q) ? A.card(q) : btn([el("span", { class: "mk q" + (q.level === "A" ? " hot" : ""), "aria-hidden": "true" }, "?"), el("span", {}, cut(ask(q), 70))], () => A.jumpQ(q), "qrow", { id: "card-" + q.id })));
+  };
+  // The question in one sentence.
+  const ask = (q) => q.why || ((q.options || []).length === 1 && q.options[0].length <= 30 ? f("askUse", { s: q.options[0] }) : q.kind || q.cur || A.t.question);
+  // Questions of one group are one decision (a spelling, a term): the same answer can go to the rest of them at once.
+  const rest = A.rest = (q, a) => (q.group && (/^(ok|skip)$/.test(a.answer) || (a.answer === "use" && q.options.length === 1)) ? A.openQs().filter((x) => x.group === q.group && (a.answer !== "use" || (x.options || []).length === 1)) : []);
+  function answerAll(l, a) {
+    const word = (x) => (a.answer === "use" ? x.options[0] : ""), change = (x) => a.answer === "use" && A.surface.use && A.surface.use(x, word(x));
+    A.step(l.flatMap((x) => ["q:" + x.id].concat((change(x) || { keys: [] }).keys)), () => { for (const x of l) { const c = change(x); if (c) c.run(); A.answer(x, a.answer, { text: word(x) }); } }, `${A.t.recorded} (${l.length})`); A.redraw();
+  }
+
   // One question, open or answered. On the text page it stands under its paragraph, on the PDF page in the side panel.
   A.card = function (q) {
     const t = A.t, a = answerOf(q), id = "card-" + q.id, anchor = A.surface.anchor(q), again = () => A.redraw(anchor);
     if (A.form && A.form.q === q.id) return el("div", { class: "card q", id }, qText(q), A.formView());
     if (a) {
       const words = a.answer === "own" || (a.answer === "use" && (q.options || []).length !== 1) || (a.answer === "use" && A.surface.kind === "text") ? a.text : "";
-      return el("div", { class: "card done", id }, A.surface.kind === "pdf" ? el("p", { class: "k" }, cut(q.why || q.kind || q.cur || "", 120)) : null,
+      const more = rest(q, a);
+      return el("div", { class: "card done", id }, el("p", { class: "k" }, cut(ask(q), 120)),
         el("p", {}, "✓ ", el("b", {}, ansWord(a.answer)), words ? el("span", { class: "pre", lang: A.book.lang }, "　" + words) : null, a.note ? el("span", { class: "pre" }, (a.answer === "write" ? ": " : "　") + a.note) : null, a.wants && !a.reply ? el("span", { class: "k" }, "・" + t.wants) : null),
-        btn(t.change, () => { A.store.put(Object.assign({}, a, { gone: true })); again(); focusCard(q); }, "link"), a.note || a.answer === "own" ? null : btn(t.addNote, () => A.openForm({ kind: "note", anchor, q: q.id }), "link"), A.replyView(a));
+        btn(t.change, () => { const c = a.answer === "use" && A.surface.unuse && A.surface.unuse(q, a.text); A.step(["q:" + q.id].concat(c ? c.keys : []), () => { if (c) c.run(); A.store.put(Object.assign({}, a, { gone: true })); }); again(); focusCard(q); }, "link"), a.note || a.answer === "own" ? null : btn(t.addNote, () => A.openForm({ kind: "note", anchor, q: q.id }), "link"), more.length ? btn(f("sameAll", { n: more.length, s: q.group }), () => answerAll(more, a), "same") : null, A.replyView(a));
     }
-    const pick = (ans, more, keys, fn) => { A.step(["q:" + q.id].concat(keys || []), () => { if (fn) fn(); A.answer(q, ans, more); }, t.recorded); again(); };
+    const pick = (ans, more, keys, fn) => { A.step(["q:" + q.id].concat(keys || []), () => { if (fn) fn(); A.answer(q, ans, more); }, t.recorded); A.q = lastQ = q.id; again(); };
     A.pick = pick;
+    // The likely answers are buttons; the rest are links under them.
+    const options = q.options || [], fix = (c) => (A.surface.canFix(q) ? btn(t.fix, () => A.surface.fix(q), c) : null);
     return el("div", { class: "card q", id }, qText(q), el("div", { class: "choices" },
       btn(t.ok, () => pick("ok")),
-      (q.options || []).map((o) => btn(q.options.length === 1 && o.length > 30 ? t.aUse : f("use", { s: cut(o, 60) }), () => { const e = A.surface.use && A.surface.use(q, o); pick("use", { text: o }, e ? e.keys : [], e && e.run); })),
-      A.surface.canFix(q) ? btn(t.fix, () => A.surface.fix(q)) : null,
-      btn(t.write, () => A.openForm({ kind: "write", anchor, q: q.id })), btn(t.skip, () => pick("skip"))));
+      options.map((o) => btn(q.options.length === 1 && o.length > 30 ? t.aUse : f("use", { s: cut(o, 60) }), () => { const e = A.surface.use && A.surface.use(q, o); pick("use", { text: o }, e ? e.keys : [], e && e.run); })),
+      options.length ? null : fix("")), el("div", { class: "more" }, options.length ? fix("link") : null,
+      btn(t.write, () => A.openForm({ kind: "write", anchor, q: q.id }), "link"), btn(t.skip, () => pick("skip"), "link")));
   };
   // The suggestion with the changed words marked, when it is a rewrite of the same text.
   function marked(from, to) {
@@ -83,8 +106,8 @@
   A.marked = marked;
   function qText(q) {
     const t = A.t, long = (q.options || []).some((o) => o.length > 30), cur = A.surface.shows(q) && !long ? "" : q.cur;
-    return [el("h3", {}, el("b", { class: q.level === "A" ? "hot" : null }, q.level === "A" ? t.question + "・" + t.hot : t.question), el("span", {}, [A.surface.label(q), q.kind].filter(Boolean).join("・"))),
-      q.why ? el("p", { class: "pre" }, q.why) : null, q.src && !A.surface.shows(q, "src") ? el("p", { class: "k" }, q.src) : null,
+    return [el("p", { class: "k" }, q.level === "A" ? el("b", { class: "hot" }, t.hot) : null, [t.question, A.surface.label(q), q.kind].filter(Boolean).join("・")),
+      el("h3", { class: "pre" }, ask(q)), q.src && !A.surface.shows(q, "src") ? el("p", { class: "k" }, t.original + ": " + q.src) : null,
       cur ? [el("p", { class: "k" }, t.now), el("blockquote", { lang: q.lang || A.book.lang }, cur)] : null,
       long ? q.options.map((o) => [el("p", { class: "k" }, t.suggestion), el("blockquote", { class: "sug", lang: q.lang || A.book.lang }, marked(q.cur || "", o))]) : null];
   }
@@ -98,7 +121,7 @@
 
   // The one small text box that can be open: a comment, a written answer, a note on an answer, or other words for a passage.
   A.openForm = function (o) {
-    A.surface.stop(); A.form = Object.assign({ text: "", note: "", wants: false }, o); if (o.anchor && A.surface.kind === "text") A.on = o.anchor; A.redraw();
+    A.surface.stop(); A.form = Object.assign({ text: "", note: "", wants: false }, o); if (o.anchor && A.surface.kind === "text") A.on = o.anchor; if (o.q) A.q = o.q; A.redraw();
     const a = document.querySelector(".form textarea"); if (a) { a.focus({ preventScroll: true }); if (A.surface.kind === "text") a.scrollIntoView({ block: "center" }); grow(a); }
   };
   A.closeForm = function () { const x = A.form; A.form = null; if (x) A.redraw(x.anchor); };
@@ -144,8 +167,8 @@
   // ---------- bars ----------
   function bars() {
     $("where").textContent = A.surface.where();
-    const n = $("nextQ"), left = A.openQs().length, next = !left && A.surface.nextPart();
-    n.classList.toggle("clear", !left); n.textContent = left ? f("nextQ", { n: left }) : next ? A.t.nextCh + " →" : A.store.get("d:book") ? "✓ " + A.t.allDone : A.t.finishBook;
+    const n = $("nextQ"), left = A.surface.left().length, then = !left && A.surface.after(); n.classList.toggle("on", !!A.q); n.textContent = "";
+    if (left) n.append(el("span", { class: "mk q", "aria-hidden": "true" }, "?"), f("nextQ", { n: left })); else n.append(then ? then.word : A.store.get("d:book") ? "✓ " + A.t.allDone : A.t.finishBook);
   }
   A.bars = bars;
   function labels() {
@@ -164,10 +187,10 @@
   A.remember = () => S.update(slot("pos"), () => A.surface.position()).catch(() => {});
   let lastQ = "";
   function focusCard(q) { const c = $("card-" + q.id); if (!c) return; if (A.surface.kind === "text") { const r = c.getBoundingClientRect(); if (r.bottom > innerHeight - 90) scrollBy(0, Math.min(r.bottom - innerHeight + 100, r.top - 80)); } else c.scrollIntoView({ block: "nearest" }); const x = c.querySelector("button"); if (x) x.focus({ preventScroll: true }); }
-  A.jumpQ = async function (q) { closeDrawer(); A.form = null; lastQ = q.id; A.on = A.surface.kind === "pdf" ? "q:" + q.id : A.on; await A.surface.toQuestion(q); bars(); focusCard(q); };
+  A.jumpQ = async function (q) { closeDrawer(); A.form = null; A.q = lastQ = q.id; A.on = A.surface.kind === "pdf" ? "q:" + q.id : A.on; await A.surface.toQuestion(q); bars(); focusCard(q); };
   function nextQ() {
-    A.surface.stop(); const list = sorted(A.openQs());
-    if (!list.length) { if (A.surface.nextPart()) A.surface.goNext(); else finish(); return; }
+    A.surface.stop(); const list = sorted(A.surface.left());
+    if (!list.length) { const then = A.surface.after(); if (then) then.run(); else finish(); return; }
     const here = A.surface.here(), all = sorted(A.questions), from = lastQ && A.surface.anchor(all.find((q) => q.id === lastQ) || {}) === A.surface.current() ? all.findIndex((q) => q.id === lastQ) : -1;
     A.jumpQ(from >= 0 ? list.find((q) => all.indexOf(q) > from) || list[0] : list.find((q) => A.surface.order(q) >= here) || list[0]);
   }
@@ -253,13 +276,14 @@
     e.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.hidden = true; }, act ? 8000 : 3000);
   };
   const uiPicker = (after) => el("select", { class: "ui", "aria-label": "Language / 言語 / 语言 / Idioma / 언어", onchange: (ev) => { setUi(ev.target.value); mem.set("msn-ui", A.ui); if (A.store) { labels(); onStatus(A.store.state); A.redraw(); } after(); } }, M.langs.map((l) => el("option", { value: l, selected: l === A.ui }, M.langName(l))));
-  const steps = () => { const t = A.t, pdf = A.surface.kind === "pdf"; return [pdf ? t.hp1 : t.h1, A.questions.some(mine) ? t.h2 : "", A.questions.some(mine) ? t.h3 : "", t.h4, pdf || A.data.chapters.length < 2 ? t.h5p : t.h5t].filter(Boolean); };
-  function help() { dialog(A.t.helpT, [el("ol", {}, steps().map((s) => el("li", {}, s))), A.surface.kind === "text" ? el("p", {}, A.t.keys) : null, A.book.help ? el("p", { class: "pre note" }, A.book.help) : null], [[A.t.close, closeDialog, "main"]]); }
+  // The first time only what is needed to begin; "?" shows all of it.
+  const steps = (all) => { const t = A.t, pdf = A.surface.kind === "pdf", ask = A.questions.some(mine); return [t.h1, ask ? t.h2 : "", all && ask ? t.h3 : "", t.h4, !all ? "" : pdf || A.data.chapters.length < 2 ? t.h5p : t.h5t].filter(Boolean); };
+  function help(all) { dialog(A.t.helpT, [el("ul", {}, steps(all).map((s) => el("li", {}, s))), all && A.surface.kind === "text" ? el("p", {}, A.t.keys) : null, A.book.help ? el("p", { class: "pre note" }, A.book.help) : null], [[A.t.close, closeDialog, "main"]]); }
   function askName(was) {
     return new Promise((done) => {
       const t = A.t, bad = el("p", { role: "alert" }), input = el("input", { type: "text", autocomplete: "name", maxlength: "40", id: "nameBox", value: was || Q.get("n") || mem.get("msn-review-name") || "", onkeydown: (ev) => { if (ev.key === "Enter" && !ev.isComposing) ok(); } });
       const ok = () => { const n = input.value.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60); if (!n) { bad.textContent = t.nameNeed; input.focus(); return; } mem.set("msn-review-name", n); S.update(slot("name"), () => n).catch(() => {}); mem.set(slot("name"), n); $("cover").dataset.stay = ""; closeDialog(); done(n); };
-      dialog(A.title(), [el("ol", {}, steps().map((s) => el("li", {}, s))), A.book.help ? el("p", { class: "pre note" }, A.book.help) : null, el("label", { for: "nameBox" }, t.nameT), input, el("p", { class: "k" }, t.nameP), bad, el("p", {}, uiPicker(() => { const v = input.value; $("cover").dataset.stay = ""; askName(v).then(done); }))], [[t.start, ok, "main"]], true);
+      dialog(A.title(), [el("ul", {}, steps().map((s) => el("li", {}, s))), A.book.help ? el("p", { class: "pre note" }, A.book.help) : null, el("label", { for: "nameBox" }, t.nameT), input, el("p", { class: "k" }, t.nameP), bad, el("p", {}, uiPicker(() => { const v = input.value; $("cover").dataset.stay = ""; askName(v).then(done); }))], [[t.start, ok, "main"]], true);
     });
   }
 
@@ -285,7 +309,7 @@
     A.surface = (A.data ? M.textSurface : M.pdfSurface)(A);
     A.me = SAMPLE ? "sample" : mem.get(slot("name")) || (await S.get(slot("name"))) || (await askName());
     A.store = S.Store({ api: API, book: BOOK || "sample", key: KEY, name: A.me, get version() { return A.version; }, place: () => A.surface.itemLabel({ block: A.last }) || String(A.last), onStatus, onChange });
-    await A.store.load(); if (dead) return; labels(); $("page").textContent = ""; $("bar").hidden = false;
+    await A.store.load(); if (dead) return; labels(); hideMarks(); $("page").textContent = ""; $("bar").hidden = false;
     try { await A.surface.start(await S.get(slot("pos"))); } catch (e) { return failed(e); }
     bars();
     A.store.pull().then(async () => {
@@ -306,7 +330,7 @@
   function onChange() { if (!A.surface || !A.surface.ready) return; bars(); if (A.surface.busy() || (document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName))) A.surface.stale = true; else A.redraw(); }
 
   $("menu").onclick = () => A.openDrawer("ch"); $("listButton").onclick = () => ($("drawer").hidden ? A.openDrawer() : closeDrawer());
-  $("nextQ").onclick = nextQ; $("helpButton").onclick = help; $("orig").onclick = () => A.surface.original(); $("size").onclick = () => A.surface.size();
+  $("nextQ").onclick = nextQ; $("helpButton").onclick = () => help(true); $("orig").onclick = () => A.surface.original(); $("size").onclick = () => A.surface.size();
   document.addEventListener("keydown", (ev) => { if (ev.key !== "Escape" || ev.isComposing) return; if (!$("cover").hidden) closeDialog(); else if (!$("drawer").hidden) closeDrawer(); else if (A.surface) A.surface.escape(); });
   start();
 })();

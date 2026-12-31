@@ -22,7 +22,11 @@ Review the words as **text** first and the look as a **PDF** later. Changing a s
 The book can be in any language. The menus are in Japanese, English, Chinese, Portuguese and Korean (`&lang=ja|en|zh|pt|ko`, or the choice on the first screen).
 
 ## Questions
-A question list is a sheet saved as CSV or TSV. The columns are recognised by their headings; useful ones are Page (or Paragraph), Current text, Suggestion, Note. Each question appears at its place with one-tap answers: keep it, use the suggestion, change the text, write an answer, don't know. "Next question" goes through the ones without an answer.
+A question list is a sheet saved as CSV or TSV. The columns are recognised by their headings; useful ones are Page (or Paragraph), Current text, Suggestion, Note. 
+**The text comes first.** The page reads like a book: a question is a yellow underline and a small "?" in the margin. It opens under its paragraph when it is tapped, one at a time, with one-tap answers: keep it, use the suggestion, change the text, write an answer, not sure. A corrected paragraph reads clean, with a green bar beside it; tapping it shows what was changed. A reader can go through a chapter first and answer afterwards with "Next question", or hide the marks altogether (**Aa** > "Hide question marks"). On a laid-out book the questions stand in the panel beside the page.
+
+- **Write each question as one short sentence in the reviewer's language.** It is shown exactly as it is in the sheet; adding a book says how many are in another language.
+- Rows with the same **Group** (for example one spelling used in ten places) are one decision: after answering one, "Same answer for the other 9" answers the rest.
 - Each question is for **reviewers** or for the **publisher** only. Rows that already have a decision are left out.
 - Columns the tool does not know are shown to the publisher only.
 - A new file replaces the questions. Answers already given stay.

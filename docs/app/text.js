@@ -30,13 +30,13 @@
       for (const r of runs) { cuts.add(Math.max(a, r.a)); cuts.add(Math.min(b, r.b)); }
       const pts = [...cuts].sort((p, q) => p - q);
       for (let i = 0; i + 1 < pts.length; i++) {
-        const s = x.plain.slice(pts[i], pts[i + 1]), hit = runs.filter((r) => r.a <= pts[i] && r.b >= pts[i + 1]), fn = hit.find((r) => r.c === "fn");
+        const s = x.plain.slice(pts[i], pts[i + 1]), hit = runs.filter((r) => r.a <= pts[i] && r.b >= pts[i + 1]), fn = hit.find((r) => r.c === "fn"), q = hit.find((r) => r.q);
         if (fn) out.push(el("a", { class: "fn", href: "#", title: T.notes + " " + fn.n, onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); toNote(fn.n); } }, fn.n));
-        else out.push(hit.length ? el("span", { class: hit.map((r) => r.c).join(" ") }, s) : document.createTextNode(s));
+        else out.push(hit.length ? el("span", { class: hit.map((r) => r.c).join(" "), "data-q": q ? q.q : null }, s) : document.createTextNode(s));
       }
       return out;
     }
-    const spans = (plain, needle, c) => { const r = []; if (!needle) return r; for (let i = plain.indexOf(needle); i >= 0; i = plain.indexOf(needle, i + needle.length)) r.push({ a: i, b: i + needle.length, c }); return r; };
+    const spans = (plain, needle, c, q) => { const r = []; if (!needle) return r; for (let i = plain.indexOf(needle); i >= 0; i = plain.indexOf(needle, i + needle.length)) r.push({ a: i, b: i + needle.length, c, q }); return r; };
     // Lines keep their own row; "> " at the start of a line means it is set in.
     function rows(x, extra) {
       const out = []; let a = 0;
@@ -92,39 +92,49 @@
     // ---------- drawing ----------
     const cls = (r) => (/^(chap|chapter|title|h1|part)$/.test(r) ? "h1" : /^(h2|chapsub|sub|section)$/.test(r) ? "h2" : /^h[3-6]$/.test(r) ? "h3" : /quote|^(bq|poem|verse)/.test(r) ? "quote" : /^(fn|note|footnote)$/.test(r) ? "fnote" : "");
     const isNote = (b) => cls(b.role) === "fnote", again = (b) => A.redraw(b.id);
-    function changedView(b, text) {
+    function changedView(b, text, extra) {
       const o = flat(b.text), n = flat(text), out = []; let x = 0, y = 0;
       for (const d of S.diff(o.plain, n.plain, A.book.lang, /(〔注[^〕]+〕)/)) {
         const L = d.s.length;
-        if (d.t === "-") { out.push(el("del", {}, paint(o, x, x + L))); x += L; } else { const kids = paint(n, y, y + L); out.push(...(d.t === "+" ? [el("ins", {}, kids)] : kids)); y += L; if (d.t === "=") x += L; }
+        if (d.t === "-") { out.push(el("del", {}, paint(o, x, x + L))); x += L; } else { const kids = paint(n, y, y + L, extra); out.push(...(d.t === "+" ? [el("ins", {}, kids)] : kids)); y += L; if (d.t === "=") x += L; }
       }
       return el("div", { class: "pre" }, out);
     }
     function drawBlock(b) {
-      const e = editOf(b), text = textOf(b), edits = editing && editing.id === b.id, sec = el("section", { class: `blk ${cls(b.role)}${A.on === b.id ? " on" : ""}`, id: b.id });
+      const e = editOf(b), text = textOf(b), edits = editing && editing.id === b.id, on = A.on === b.id, asked = qs(b.id).filter(A.mine), open = asked.filter((q) => !A.answerOf(q)), now = on && !(A.hidden() && !A.q) ? A.openOf(asked) : null, others = A.others(b.id);
+      const sec = el("section", { class: `blk ${cls(b.role)}${on ? " on" : ""}${itemsOn(b.id).length ? " did" : ""}`, id: b.id }), toggle = () => select(on ? "" : b.id);
       if (edits) sec.append(editing.node);
       else {
         const x = flat(text), extra = [];
         for (const l of b.lock || []) extra.push(...spans(x.plain, flat(l).plain, "lock"));
-        for (const q of qs(b.id)) if (A.mine(q) && !A.answerOf(q) && q.cur) extra.push(...spans(x.plain, flat(q.cur).plain, "qm"));
-        const node = el("div", { class: "txt", lang: A.book.lang, tabindex: "0", role: "button", "aria-expanded": String(A.on === b.id),
-          onclick: () => { if (getSelection().isCollapsed) select(A.on === b.id ? "" : b.id); },
-          onkeydown: (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) { ev.preventDefault(); if (A.on === b.id) startEdit(b); else select(b.id); } } }, e ? changedView(b, text) : rows(x, extra));
+        for (const q of open) if (q.cur) extra.push(...spans(x.plain, flat(q.cur).plain, q === now ? "qm now" : "qm", q.id));
+        const node = el("div", { class: "txt", lang: A.book.lang, tabindex: "0", role: "button", "aria-expanded": String(on),
+          onclick: (ev) => { if (!getSelection().isCollapsed) return; const m = !A.hidden() && ev.target.closest("[data-q]"); if (m && !(now && now.id === m.dataset.q)) select(b.id, m.dataset.q); else toggle(); },
+          onkeydown: (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) { ev.preventDefault(); if (on) startEdit(b); else select(b.id); } } }, e && on ? changedView(b, text, extra) : rows(x, extra));   // a corrected paragraph reads clean; what was changed shows when it is tapped
         if (b.n && isNote(b)) node.prepend(el("span", { class: "fn", "aria-hidden": "true" }, b.n), " ");
         sec.append(node);
+        const wait = others.some((o) => (/^(edit|fix)$/.test(o.what) && !o.status) || (o.wants && !o.reply));
+        if (open.length || others.length) sec.prepend(el("div", { class: "gut" }, open.length ? btn("?", toggle, "mk q" + (open.some((q) => q.level === "A") ? " hot" : ""), { "aria-label": `${T.question} ${open.length}` }) : null, others.length ? btn(String(others.length), toggle, "mk o" + (wait ? " wait" : ""), { "aria-label": `${T.tAll} ${others.length}` }) : null));
       }
       if (b.src && (showSrc || peek.has(b.id) || edits)) sec.append(el("div", { class: "src", lang: A.data.src_lang || "en" }, rows(flat(b.src)), b.p ? el("span", { class: "pg" }, A.M.pageNo(A.ui, b.p)) : null)); else if (showSrc) sec.append(el("div", { class: "src" }));
       const u = under(b, e, text, edits); if (u.childNodes.length) sec.append(u);
       return sec;
     }
     function under(b, e, text, edits) {
-      const u = el("div", { class: "under" }), put = (msg, fn) => () => { A.step([editKey(b)], fn, msg); again(b); }, F = A.form;
-      if (A.on === b.id && !edits) u.append(el("div", { class: "acts" }, btn("✎ " + T.edit, () => startEdit(b), "main"), btn(T.comment, () => A.openForm({ kind: "comment", anchor: b.id, block: b.id })), b.src && !showSrc ? btn(peek.has(b.id) ? T.hideOrig : T.showOrig, () => { if (!peek.delete(b.id)) peek.add(b.id); again(b); }) : null));
-      if (e && !edits) {
-        const same = onePhrase(b, text);
-        u.append(el("div", { class: "meta" }, el("span", { class: "chip" }, "✓ " + T.changed), flat(text).plain === flat(b.text).plain ? el("span", {}, T.markOnly) : null, btn(T.reset, put(T.recorded, () => saveEdit(b, b.text)), "link")));
-        if (!text) u.append(el("div", { class: "warn" }, T.empty));
+      const u = el("div", { class: "under" }), put = (msg, fn) => () => { A.step([editKey(b)], fn, msg); again(b); }, F = A.form, warn = () => {
         for (const p of problems(b, text)) if (!(e.passed || []).includes(p.id)) u.append(el("div", { class: "warn" }, p.msg, el("div", {}, btn(p.fix, put(T.recorded, () => { const s = mend(b.text, text, p.ranges); saveEdit(b, p.ok(s) ? s : b.text); }), "main"), btn(T.leave, put("", () => store().put(Object.assign({}, e, { passed: (e.passed || []).concat(p.id) })))))));
+      };
+      // Back to the original text: questions that were answered by changing it are open again.
+      const restore = () => { const back = qs(b.id).map((q) => A.answerOf(q)).filter((a) => a && /^(use|edit)$/.test(a.answer)); A.step([editKey(b)].concat(back.map((a) => a.key)), () => { saveEdit(b, b.text); for (const a of back) store().put(Object.assign({}, a, { gone: true })); }, T.recorded); again(b); };
+      if (A.on !== b.id) { if (e && !edits) warn(); return u; }   // only what must not be missed stands under a paragraph that is not open
+      // With a question open its card comes first and holds "Edit"; otherwise the buttons come first.
+      const asked = A.q || !A.hidden() ? qs(b.id).filter(A.mine) : [], now = A.openOf(asked), first = !edits && now, cards = () => u.append(...A.cards(asked)); if (first) cards();
+      if (!edits) u.append(el("div", { class: "acts" }, first && !A.answerOf(now) ? null : btn("✎ " + T.edit, () => startEdit(b), first ? "" : "main"), btn(T.comment, () => A.openForm({ kind: "comment", anchor: b.id, block: b.id })), b.src && !showSrc ? btn(peek.has(b.id) ? T.hideOrig : T.showOrig, () => { if (!peek.delete(b.id)) peek.add(b.id); again(b); }) : null));
+      if (e && !edits) {
+        const used = asked.find((q) => { const a = A.answerOf(q); return a && a.answer === "use" && q.cur && b.text.replace(q.cur, () => a.text) === text; }), same = used && A.rest(used, A.answerOf(used)).length ? null : onePhrase(b, text), only = flat(text).plain === flat(b.text).plain;
+        if (!used) u.append(el("div", { class: "meta" }, only ? el("span", {}, T.markOnly) : null, btn(T.reset, restore, "link")));   // when all of it came from a suggestion, "Change" on the answer does this
+        if (!text) u.append(el("div", { class: "warn" }, T.empty));
+        warn();
         if (e.whole) u.append(el("div", { class: "meta" }, el("span", {}, `✓ ${T.wholeOn} (${e.whole.from} → ${e.whole.to})`), btn(T.cancel, put("", () => store().put(Object.assign({}, e, { whole: null }))), "link")));
         else if (same) u.append(el("div", { class: "meta" }, el("span", {}, f("same", { s: same.from, n: same.n })), btn(T.seeAll, () => A.openDrawer("find", same.from), "link"), btn(T.whole, put(T.recorded, () => store().put(Object.assign({}, editOf(b), { whole: { from: same.from, to: same.to } }))), "link")));
         const r = A.replyView(e); if (r) u.append(r);
@@ -133,7 +143,7 @@
         if (h.text === b.text) u.append(el("div", { class: "meta" }, el("span", { class: "chip applied" }, "✓ " + T.applied), h.reply ? A.replyView(Object.assign({}, h, { status: "" })) : null));
         else if (h.status !== "applied" || h.reply) u.append(el("div", { class: "card" }, el("p", { class: "k" }, T.older), el("p", { lang: A.book.lang }, rows(flat(h.text))), A.replyView(h), h.status ? null : btn(T.again, put(T.recorded, () => saveEdit(b, h.text)))));
       }
-      for (const q of qs(b.id)) if (A.mine(q)) u.append(A.card(q));
+      if (!first) cards();
       for (const c of itemsOn(b.id).filter((i) => i.what === "comment")) u.append(A.commentCard(c));
       if (F && F.anchor === b.id && F.kind === "comment" && !F.key) u.append(A.formView());
       for (const o of A.others(b.id)) u.append(A.otherCard(o));
@@ -141,17 +151,18 @@
     }
     function draw(keepPlace) {
       const page = $("page"), y = scrollY; page.textContent = ""; if (!ch) return;
-      const loose = ch === A.data.chapters[0] ? A.questions.filter((q) => A.mine(q) && !byId.has(q.block)) : [], notes = ch.blocks.filter(isNote);
-      if (loose.length) page.append(el("div", { class: "blk", id: "loose" }, el("div", { class: "under" }, loose.map((q) => A.card(q)))));
+      const loose = looseIn(ch), notes = ch.blocks.filter(isNote);
+      if (loose.length) page.append(el("div", { class: "blk", id: "loose" }, el("div", { class: "under" }, el("p", { class: "k" }, T.loose), A.cards(loose, loose.find((q) => q.id === A.q) || null))));
       for (const b of ch.blocks) if (!isNote(b)) page.append(drawBlock(b));
       if (notes.length) page.append(el("h2", { class: "notesTitle" }, T.notes), ...notes.map(drawBlock));
       page.append(endView()); document.body.classList.toggle("showSrc", showSrc); if (keepPlace) scrollTo(0, y);
     }
-    function select(id) {
-      const was = A.on, F = A.form, top = (e) => (e ? e.getBoundingClientRect().top : 0), y = top($(id || was)); stop(); A.on = id; if (F && F.anchor !== id && !F.note.trim()) A.form = null;
+    function select(id, q) {
+      const was = A.on, F = A.form, top = (e) => (e ? e.getBoundingClientRect().top : 0), y = top($(id || was)); stop(); A.selbar(null); A.on = id; A.q = q || ""; if (F && F.anchor !== id && !F.note.trim()) A.form = null;
       if (was && was !== id) redraw(was); if (id) { last = A.last = id; A.remember(); } if (id || was) A.redraw(id || was);
       const j = id && document.querySelector(`#${CSS.escape(id)} .txt`); if (j) j.focus({ preventScroll: true });
-      const e = $(id || was); if (e && Math.abs(top(e) - y) > 1) scrollBy(0, top(e) - y);   // the paragraph stays under the finger when the buttons of the one before it close
+      const e = $(id || was); if (e && Math.abs(top(e) - y) > 1) scrollBy(0, top(e) - y);   // the paragraph stays under the finger when the one before it closes
+      if (id && e) { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 90) scrollBy(0, Math.min(r.bottom - innerHeight + 100, Math.max(0, r.top - 76))); }   // what opened is not left behind the bar
     }
     function redraw(id) {
       const b = id && byId.get(id), old = id && $(id);
@@ -168,13 +179,18 @@
         fin ? btn(T.reopen, () => { store().put(Object.assign({}, fin, { gone: true })); A.redraw(); }) : btn(left.length ? T.endAnyway : T.finishCh, finishChapter, left.length ? "" : "main")));
       return box;
     }
-    const markDone = (c) => store().put({ key: "d:" + c.id, what: "chapter done", chapter: title(c), block: "", gone: false, note: "" });
-    function finishChapter() { stop(); const next = nextPart(); markDone(ch); store().flush(); if (!next) { A.redraw(); A.finish(); return; } A.toast("✓ " + T.endDone); go(next); }
+    const looseIn = (c) => (c === A.data.chapters[0] ? A.questions.filter((q) => A.mine(q) && !byId.has(q.block)) : []), markDone = (c) => store().put({ key: "d:" + c.id, what: "chapter done", chapter: title(c), block: "", gone: false, note: "" });
+    function finishChapter() { stop(); const next = nextPart(); markDone(ch); store().flush(); if (!next) { A.redraw(); A.finish(); return; } const was = ch; A.toast("✓ " + T.endDone, T.undo, () => { store().put(Object.assign({}, isDone(was), { gone: true })); go(was); }); go(next); }
 
     // ---------- moving about ----------
-    function show(id) { const e = $(id); if (!e) return; e.scrollIntoView({ block: "start" }); e.classList.add("flash"); setTimeout(() => e.classList.remove("flash"), 1700); }
-    function go(c, block) { stop(); ch = c; A.on = ""; if (A.form && chOf.get(A.form.anchor) !== c) A.form = null; peek.clear(); last = A.last = block || (c.blocks[0] || {}).id || ""; draw(); if (block) show(block); else scrollTo(0, 0); A.remember(); A.bars(); }
+    // A paragraph is shown with some of the text before it, because that is needed to judge it.
+    function show(id, quiet) { const e = $(id); if (!e) return; scrollBy(0, e.getBoundingClientRect().top - Math.max(76, innerHeight * 0.2)); if (quiet) return; e.classList.add("flash"); setTimeout(() => e.classList.remove("flash"), 1700); }
+    function go(c, block) { stop(); ch = c; A.on = A.q = ""; if (A.form && chOf.get(A.form.anchor) !== c) A.form = null; peek.clear(); last = A.last = block || (c.blocks[0] || {}).id || ""; draw(); if (block) show(block); else scrollTo(0, 0); A.remember(); A.bars(); }
     function to(block) { const c = chOf.get(block); if (!c) return; if (c !== ch) go(c, block); else { stop(); last = A.last = block; show(block); A.remember(); } }
+    function open(block, q) { const c = chOf.get(block); if (c !== ch) go(c); select(block, q); show(block, true); }
+    // Where the reader is: the open paragraph if it is in view, or else the first one in view. It is kept, so that the book opens there the next time.
+    const inView = (e) => { const r = e && e.getBoundingClientRect(); return !!r && r.bottom > 70 && r.top < innerHeight - 70; }, firstSeen = () => ([...document.querySelectorAll("#page > .blk")].find((e) => byId.has(e.id) && e.getBoundingClientRect().bottom > 90) || {}).id || "";
+    let scrolled; addEventListener("scroll", () => { clearTimeout(scrolled); scrolled = setTimeout(() => { if (!me.ready || editing || !ch) return; A.last = inView($(last)) ? last : firstSeen() || last; A.remember(); }, 400); }, { passive: true });
     function toNote(n) { const b = ch.blocks.find((x) => isNote(x) && String(x.n) === String(n)), from = last; if (b) { show(b.id); A.toast(T.notes + " " + n, "↑", () => { if (from) show(from); }); } }
 
     // ---------- editing ----------
@@ -186,7 +202,7 @@
         onkeydown: (ev) => { if (ev.isComposing || ev.keyCode === 229) return; if (ev.key === "Escape" || (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); ev.stopPropagation(); stop(); } } });
       const v = area.value, hints = [T.editHint, /〔注/.test(v) && T.hintFn, !raw && /《傍》/.test(before) && T.hintEm, /\*[^*]+\*/.test(v) && T.hintIt, raw && T.hintRaw].filter(Boolean).join(" ");
       editing = { id: b.id, q: q && q.id, before, keep, node: el("div", { class: "edit" }, area, el("p", { class: "hint" }, hints), el("div", { class: "acts" }, btn(T.done, stop, "main"), btn(T.cancel, () => { clearTimeout(timer); area.value = box(before); saveEdit(b, before); stop(); }))) };
-      A.on = last = A.last = b.id; draw(true); A.bars(); A.grow(area); area.focus({ preventScroll: true });
+      A.on = last = A.last = b.id; if (q) A.q = q.id; draw(true); A.bars(); A.grow(area); area.focus({ preventScroll: true });
       const word = sel || (q && q.cur ? box(q.cur) : ""), at = word ? area.value.indexOf(word) : -1; area.setSelectionRange(at >= 0 ? at : area.value.length, at >= 0 ? at + word.length : area.value.length);
       const r = area.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 100) area.scrollIntoView({ block: r.height > innerHeight * 0.6 ? "start" : "center" });
       A.remember();
@@ -203,7 +219,7 @@
     // Words marked with the mouse or a finger inside one paragraph: edit or comment on exactly those.
     function picked() {
       const s = getSelection(), n = !s.isCollapsed && s.rangeCount && s.getRangeAt(0), of = (x) => (x && (x.nodeType === 1 ? x : x.parentElement).closest("#page .txt")), a = n && of(n.startContainer), z = n && of(n.endContainer), text = String(s).trim();
-      if (!a || !text || editing || (z && z !== a)) return A.selbar(null);
+      if (!a || !text || editing || (z && z !== a)) return A.keepBar ? null : A.selbar(null);
       const b = byId.get(a.parentElement.id); A.selbar(n.getBoundingClientRect(), [btn("✎ " + T.edit, () => startEdit(b, null, text), "main"), btn(T.comment, () => { A.selbar(null); getSelection().removeAllRanges(); A.openForm({ kind: "comment", anchor: b.id, block: b.id, quote: text }); })]);
     }
     // A double click or double tap edits. The first click may move the lines, so the second one counts by time and place, whatever is under it then.
@@ -219,20 +235,30 @@
     }
     const pageOf = (id) => { const b = byId.get(id); return b && b.p ? A.M.pageNo(A.ui, b.p) : ""; };
     const me = {
-      kind: "text", stale: false, ready: false, stop, redraw, canFix: (q) => byId.has(q.block), fix: (q) => startEdit(byId.get(q.block), q), busy: () => !!editing, current: () => last, here: () => ((order.get(last) ?? -1) > 0 ? order.get(last) : -1),
+      kind: "text", stale: false, ready: false, stop, redraw, canFix: (q) => byId.has(q.block), fix: (q) => startEdit(byId.get(q.block), q), busy: () => !!editing, current: () => (inView($(last)) ? last : ""),
+      here() { const end = document.querySelector(".end"), at = inView($(last)) ? last : inView(end) ? "" : firstSeen(); return (order.get(at) ?? -1) > 0 ? order.get(at) : -1; },   // at the end of the chapter: from its first question
+      // A reader finishes one chapter with its questions before the next; the publisher goes straight through the book.
+      left: () => (A.publisher ? A.openQs() : openIn(ch).concat(looseIn(ch).filter((q) => !A.answerOf(q)))),
+      after() { const next = nextPart(); return !A.publisher && !isDone(ch) ? { word: T.finishCh, run: finishChapter } : next ? { word: T.nextCh + " →", run: () => go(next) } : null; },
       order: (q) => order.get(q.block) ?? -1, orderItem: (i) => order.get(i.block) ?? -1, place: (q) => q.block || "", anchor: (q) => (byId.has(q.block) ? q.block : ""), anchorOf: (i) => i.block || "", anchorName: (F) => F.block,
       label: (q, long) => (long && chOf.get(q.block) ? [A.cut(title(chOf.get(q.block)), 16), pageOf(q.block)].filter(Boolean).join(" ") : pageOf(q.block)),
       itemLabel: (i) => { const c = chOf.get(i.block); return c ? [A.cut(title(c), 20), pageOf(i.block)].filter(Boolean).join(" ") : i.chapter || ""; },
       shows: (q, what) => { const b = byId.get(q.block); return !!b && (what === "src" ? !!b.src && showSrc : !!q.cur && textOf(b).includes(q.cur)); }, plain: (s) => flat(s || "").plain,
       // An option that is a ready wording goes straight into the text.
       use(q, o) { const b = byId.get(q.block), now = b && textOf(b), i = q.cur && now ? now.indexOf(q.cur) : -1; return i < 0 ? null : { keys: [editKey(b)], run: () => saveEdit(b, now.slice(0, i) + o + now.slice(i + q.cur.length)) }; },
+      unuse(q, o) { const b = byId.get(q.block), now = b && textOf(b), i = o && now && editOf(b) ? now.indexOf(o) : -1; return i < 0 || now.includes(q.cur) ? null : { keys: [editKey(b)], run: () => saveEdit(b, now.slice(0, i) + q.cur + now.slice(i + o.length)) }; },
       adopt(o) { const b = byId.get(o.block); return b && o.base === b.text ? () => saveEdit(b, o.text) : null; },
-      where: () => (ch ? title(ch) : A.title()), nextPart, goNext: () => go(nextPart()), closing: () => { if (!isDone(ch)) markDone(ch); }, position: () => ({ ch: ch.id, block: last }),
+      where: () => (ch ? title(ch) : A.title()), nextPart, closing: () => { if (!isDone(ch)) markDone(ch); }, position: () => ({ ch: ch.id, block: A.last }),
       labels() { $("orig").hidden = !hasSrc; $("orig").textContent = T.original; $("orig").setAttribute("aria-pressed", String(showSrc)); },
       original() { showSrc = !showSrc; mem.set("msn-src", showSrc ? "1" : "0"); me.labels(); const y = $(last), t0 = y && y.getBoundingClientRect().top; draw(true); const n = $(last); if (n && t0 > 0 && t0 < innerHeight) scrollBy(0, n.getBoundingClientRect().top - t0); },
-      size() { const l = ["15px", "17px", "19px", "22px", "26px"], i = (l.indexOf(mem.get("msn-fs") || "17px") + 1) % l.length; mem.set("msn-fs", l[i]); document.documentElement.style.setProperty("--fs", l[i]); },
-      escape() { if (A.on) select(""); }, async toQuestion(q) { if (byId.has(q.block)) to(q.block); else { if (ch !== A.data.chapters[0]) go(A.data.chapters[0]); scrollTo(0, 0); last = A.last = ""; } A.redraw(me.anchor(q)); },
-      toItem(i) { const q = i.what === "answer" && A.questions.find((x) => "q:" + x.id === i.key), c = A.data.chapters.find((x) => "d:" + x.id === i.key); if (byId.has(i.block)) to(i.block); else if (c) go(c); else if (q) A.jumpQ(q); },
+      size(stay) {
+        if (!stay && !$("selbar").hidden) return A.selbar(null); const l = ["15px", "17px", "19px", "22px", "26px"], i = Math.max(0, l.indexOf(mem.get("msn-fs") || "17px"));
+        const set = (d) => () => { const v = l[Math.max(0, Math.min(l.length - 1, i + d))], y = $(A.last), t0 = y && y.getBoundingClientRect().top; mem.set("msn-fs", v); document.documentElement.style.setProperty("--fs", v); if (y) scrollBy(0, y.getBoundingClientRect().top - t0); me.size(true); };
+        A.selbar($("size").getBoundingClientRect(), [btn("A −", set(-1), "", { disabled: !i }), btn("A ＋", set(1), "", { disabled: i === l.length - 1 }), A.marksButton(() => me.size(true))], true);
+      },
+      escape() { if (!$("selbar").hidden) A.selbar(null); else if (A.on) select(""); },
+      async toQuestion(q) { if (byId.has(q.block)) return open(q.block, q.id); if (ch !== A.data.chapters[0]) go(A.data.chapters[0]); else select(""); A.q = q.id; last = A.last = ""; scrollTo(0, 0); A.redraw(); },
+      toItem(i) { const q = i.what === "answer" && A.questions.find((x) => "q:" + x.id === i.key), c = A.data.chapters.find((x) => "d:" + x.id === i.key); if (q && A.mine(q)) A.jumpQ(q); else if (byId.has(i.block)) open(i.block); else if (c) go(c); },
       contents(list) {
         for (const c of A.data.chapters) {
           const all = A.questions.filter((q) => A.mine(q) && chOf.get(q.block) === c).length, left = openIn(c).length;
