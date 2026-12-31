@@ -3,7 +3,7 @@
   "use strict";
   const M = window.MSN, S = M.store, P = M.parse, $ = (id) => document.getElementById(id), API = "/api/", LANGS = ["ja", "en", "zh", "pt", "ko", "es", "tl", "vi", "id", "fr", "de"];
   const mem = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } } };
-  let key = decodeURIComponent(location.hash.slice(1)) || mem.get("msn-admin") || "", books = [];
+  let key = decodeURIComponent(location.hash.slice(1)) || mem.get("msn-admin") || "", books = [], kept = null;
   if (location.hash) history.replaceState(null, "", location.pathname);
   const EN = (c) => ({ ja: "Japanese", en: "English", zh: "Chinese (Simplified)", pt: "Portuguese", ko: "Korean", es: "Spanish", tl: "Filipino", vi: "Vietnamese", id: "Indonesian", fr: "French", de: "German" }[c] || c);
 
@@ -29,11 +29,11 @@
   // ---------- the list ----------
   const ago = (t) => { if (!t) return "never"; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "just now" : m < 60 ? m + " minutes ago" : m < 1440 ? Math.round(m / 60) + " hours ago" : m < 2880 ? "yesterday" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
   async function load() {
-    try { books = (await call("books")).books; mem.set("msn-admin", key); draw(); } catch (e) { if (e.refused) signIn(why(e)); else { $("books").textContent = ""; $("books").append(el("p", {}, "The list could not be loaded. " + why(e)), btn("Try again", load, "main")); } }
+    try { const r = await call("books"); books = r.books; kept = r.backup; mem.set("msn-admin", key); draw(); } catch (e) { if (e.refused) signIn(why(e)); else { $("books").textContent = ""; $("books").append(el("p", {}, "The list could not be loaded. " + why(e)), btn("Try again", load, "main")); } }
   }
   function signIn(msg) {
-    $("add").hidden = true; $("books").textContent = ""; const i = el("input", { type: "password", id: "key", autocomplete: "current-password", onkeydown: (ev) => { if (ev.key === "Enter") go(); } }), go = () => { key = i.value.trim(); load(); };
-    $("books").append(el("div", { class: "book" }, el("h2", {}, "Sign in"), el("p", {}, el("label", { for: "key" }, "Admin key")), i, key ? el("p", { class: "bad", role: "alert" }, msg) : null, el("div", { class: "row" }, btn("Open", go, "main")))); i.focus();
+    $("add").hidden = true; $("books").textContent = ""; const i = el("input", { type: "password", id: "key", autocomplete: "current-password" }), go = () => { key = i.value.trim(); load(); };
+    $("books").append(el("form", { class: "book", onsubmit: (ev) => { ev.preventDefault(); go(); } }, el("input", { type: "text", autocomplete: "username", value: "MSN book reviews", hidden: true }), el("h2", {}, "Sign in"), el("p", {}, el("label", { for: "key" }, "Admin key")), i, key ? el("p", { class: "bad", role: "alert" }, msg) : null, el("div", { class: "row" }, el("button", { type: "submit", class: "main" }, "Open")))); i.focus();
   }
   function draw() {
     const m = $("books"); m.textContent = ""; $("add").hidden = false;
@@ -45,6 +45,11 @@
         b.people.length ? el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ["Name", "Last active", "Reached", "Answers", "Edits", "Comments", "Waiting for you", ""].map((h) => el("th", {}, h)))), el("tbody", {}, b.people.sort((x, y) => y.seen_at - x.seen_at).map((p) => el("tr", {}, el("td", {}, el("b", {}, p.reviewer)), el("td", { class: "n" }, ago(p.saved_at || p.seen_at)), el("td", {}, p.place), el("td", { class: "n" }, qR ? `${p.answers || 0} of ${qR}` : p.answers || ""), el("td", {}, String(p.edits || 0)), el("td", {}, String(p.comments || 0)), el("td", {}, p.waiting ? el("span", { class: "wait" }, String(p.waiting)) : ""), el("td", { class: "n" }, p.done_at ? "✓ finished" : p.chapters ? `${p.chapters} chapter${p.chapters > 1 ? "s" : ""} finished` : "")))))) : el("p", { class: "k" }, "Nobody has opened it yet."),
         el("div", { class: "row" }, btn("Read and reply", () => window.open(link(b, b.editor_key), "_blank", "noopener"), "main"), b.status === "closed" ? null : btn("Invite a reviewer", () => invite(b)), btn("Download", () => downloads(b, part)), btn("Change", () => form(b)), btn(b.status === "closed" ? "Open again" : "Close", async () => { try { await post("book", {}, { id: b.id, status: b.status === "closed" ? "open" : "closed" }); toast(b.status === "closed" ? "Open: the reviewers’ link works again." : "Closed: the reviewers’ link no longer opens the book."); load(); } catch (e) { toast(why(e)); } }))));
     }
+    if (books.length) m.append(backupLine());
+  }
+  function backupLine() {
+    const late = !kept || Date.now() - kept.at > 2 * 86400e3, go = btn("Back up now", async () => { go.disabled = true; try { kept = (await post("backup", {}, {})).backup; toast("Backed up."); draw(); } catch (e) { go.disabled = false; toast("The backup did not work. " + why(e)); } }, "link");
+    return el("p", { class: "k", id: "backup" }, el("span", { class: late ? "bad" : null }, kept ? `Backed up every night. Last backup: ${ago(kept.at)}.` : "No backup yet. The first one is made tonight."), " ", go);
   }
   const link = (b, k, more) => location.origin + "/r/?" + S.query(Object.assign({ b: b.id, k }, more));
 
@@ -59,7 +64,14 @@
   function invite(b) {
     const name = el("input", { type: "text", id: "iv-name", oninput: () => write() }), ui = el("select", { id: "iv-lang", onchange: () => write() }, M.langs.map((l) => el("option", { value: l, selected: l === (TEXT[b.lang] ? b.lang : "en") }, EN(l)))), out = el("textarea", { rows: "10", "aria-label": "Message" });
     const url = () => link(b, b.review_key, { n: name.value.trim(), lang: ui.value }), write = () => { out.value = TEXT[ui.value](name.value.trim(), (ui.value !== b.lang && b.title_en) || b.title, url()); }; write();
-    dialog("Invite a reviewer", [el("p", {}, "Copy this and send it yourself. This page sends nothing."), el("div", { class: "two" }, el("div", {}, el("label", { for: "iv-name" }, "Name (optional)"), name), el("div", {}, el("label", { for: "iv-lang" }, "Language of the menus"), ui)), el("label", {}, "Message"), out], [btn("Copy message", () => copy(out.value, "Message copied"), "main"), btn("Copy only the link", () => copy(url(), "Link copied")), btn("Close", close)], true);
+    dialog("Invite a reviewer", [el("p", {}, "Copy this and send it yourself. This page sends nothing."), el("div", { class: "two" }, el("div", {}, el("label", { for: "iv-name" }, "Name (optional)"), name), el("div", {}, el("label", { for: "iv-lang" }, "Language of the menus"), ui)), el("label", {}, "Message"), out], [btn("Copy message", () => copy(out.value, "Message copied"), "main"), btn("Copy only the link", () => copy(url(), "Link copied")), btn("Replace the link…", () => replace(b)), btn("Close", close)], true);
+  }
+
+  // The link went to the wrong person: a new one for this book. Answers are kept.
+  function replace(b) {
+    dialog("Replace the link?", [el("p", {}, `The link you sent for “${b.title}” stops working for everybody. Send the new one to your reviewers. Their answers are kept, as long as they type the same name.`)], [btn("Replace the link", async () => {
+      try { b = (await post("book", {}, { id: b.id, review_key: [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("") })).book; await load(); invite(b); toast("The old link no longer works."); } catch (e) { toast(why(e)); }
+    }, "main"), btn("Cancel", close)]);
   }
 
   // ---------- downloads ----------

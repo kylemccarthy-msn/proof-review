@@ -8,6 +8,7 @@
   "assets": { "directory": "./docs", "binding": "ASSETS", "run_worker_first": ["/api/*", "/web/viewer*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "msn-review" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "msn-review-files" }],
+  "triggers": { "crons": ["17 18 * * *"] },   // the backup, 03:17 in Japan
   "observability": { "enabled": true },
   "routes": [{ "pattern": "review.mustardseednetwork.jp", "custom_domain": true }],
   "workers_dev": false,

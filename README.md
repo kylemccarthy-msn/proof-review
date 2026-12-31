@@ -68,8 +68,24 @@ node tools/review.mjs reply <book> report.replies.json
 ## How it saves
 - Every change is first kept on the device (IndexedDB), then sent. Without a connection the reviewer goes on working, and it is sent when the connection is back.
 - On another device, the same link and the same name continue where they stopped.
-- Reviewers do not see each other's answers. Only the publisher does.
+- A reviewer is shown only their own answers; the publisher sees everybody's. This is for calm reading, not secrecy: reviewers of a book share one link, and somebody who types another person's name sees and continues that person's answers.
 - Earlier versions of uploaded files stay in the file store.
+
+## Who can open what
+- Without a link or key, nothing of a book can be read. Keys are long random strings and are checked by the server on every request.
+- A book's link opens that book only. If it went to the wrong person: **Invite a reviewer** → **Replace the link…**. The old link stops at once and the answers stay.
+- The admin key is accepted only in a request header, never in an address. To change it, run `npx wrangler secret put ADMIN_KEY` again.
+- Cloudflare encrypts the database and the files. A book that somebody has opened also stays on their device, so closing a book does not take back what they have already read.
+
+## Backups
+- **Every night (03:17 in Japan)** everything people wrote is saved as `backup/<date>.sql` in the file store; the last 60 days are kept. The home page shows the last one and has "Back up now".
+- **To go back to a moment** in the last 7 days (30 on the Workers Paid plan): `npx wrangler d1 time-travel restore msn-review --timestamp=2026-12-31T09:00:00+09:00`
+- **To put a nightly backup back:**
+```
+npx wrangler r2 object get msn-review-files/backup/2026-12-31.sql --remote --file backup.sql
+npx wrangler d1 execute msn-review --remote --file backup.sql
+```
+  Rows in the backup replace the same rows in the database; newer rows stay. Delete `backup.sql` afterwards and never commit it.
 
 ## What is where
 | | |

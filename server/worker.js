@@ -16,7 +16,7 @@ const PARTS = /^(text|pdf|ref-[a-z]{2,8}|map-[a-z]{2,8})$/;   // map-xx: the ori
 const MAX_BODY = 1_900_000;                                     // one D1 value holds at most 2 MB
 
 class Refuse extends Error { constructor(code, status = 400) { super(code); this.status = status; } }
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const cleanName = (s) => String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60);
 
@@ -35,6 +35,7 @@ export default {
       console.error(e.stack || e); return json({ ok: false, error: "server" }, 500);
     }
   },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(backup(env)); },   // every night, see "triggers" in wrangler.jsonc
 };
 const makeTables = (env) => env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
 
@@ -48,10 +49,27 @@ async function oldLink(url, req, env) {
   return env.ASSETS.fetch(req);
 }
 
-const isAdmin = (env, k) => String(env.ADMIN_KEY || "").length >= 20 && k === env.ADMIN_KEY;
-async function open(env, b, k) {
+// Everything people wrote, as SQL, in the file store: backup/2026-12-31.sql, the last 60 days. README, "Backups", says how to put one back.
+async function backup(env) {
+  await makeTables(env); const out = [], day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // the date in Japan
+  for (const sql of SCHEMA) {
+    const t = /EXISTS (\w+)/.exec(sql)[1], cols = (await env.DB.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name); out.push(sql + ";");
+    for (let n = 0; ; n += 2000) {
+      const r = (await env.DB.prepare(`SELECT 'INSERT OR REPLACE INTO ${t} (${cols.join(", ")}) VALUES (' || ${cols.map((c) => `quote(${c})`).join(" || ', ' || ")} || ');' AS s FROM ${t} ORDER BY rowid LIMIT 2000 OFFSET ${n}`).all()).results;
+      for (const x of r) out.push(x.s); if (r.length < 2000) break;
+    }
+  }
+  const o = await env.FILES.put(`backup/${day}.sql`, out.join("\n") + "\n", { httpMetadata: { contentType: "application/sql" } });
+  const old = (await env.FILES.list({ prefix: "backup/" })).objects.map((x) => x.key).sort().slice(0, -60); if (old.length) await env.FILES.delete(old);
+  return { at: o.uploaded.getTime(), size: o.size };
+}
+const lastBackup = async (env) => { const l = (await env.FILES.list({ prefix: "backup/" })).objects.sort((a, b) => a.uploaded - b.uploaded).at(-1); return l ? { at: l.uploaded.getTime(), size: l.size } : null; };
+
+function same(a, b) { const e = new TextEncoder(), x = e.encode(String(a || "")), y = e.encode(String(b || "")); return x.length > 0 && x.length === y.length && crypto.subtle.timingSafeEqual(x, y); }
+const isAdmin = (env, req) => String(env.ADMIN_KEY || "").length >= 20 && same(req.headers.get("x-key"), env.ADMIN_KEY);   // never from an address: addresses end up in histories and logs
+async function open(env, req, b, k) {
   const book = b && k ? await env.DB.prepare("SELECT * FROM books WHERE id = ?").bind(b).first() : null;
-  const role = !book ? "" : isAdmin(env, k) || k === book.editor_key ? "publisher" : k === book.review_key ? "reviewer" : "";
+  const role = !book ? "" : isAdmin(env, req) || same(k, book.editor_key) ? "publisher" : same(k, book.review_key) ? "reviewer" : "";
   if (!role) throw new Refuse("link", 403);
   if (role === "reviewer" && book.status === "closed") throw new Refuse("closed", 403);
   return { book, role };
@@ -63,7 +81,7 @@ async function route(url, req, env, ctx) {
 
   // ---------- for reviewers and the publisher ----------
   if (what === "open") {
-    const { book, role } = await open(env, b, k), pub = role === "publisher";
+    const { book, role } = await open(env, req, b, k), pub = role === "publisher";
     const [files, qs] = await env.DB.batch([
       env.DB.prepare("SELECT part, version, name, label, size FROM files WHERE book = ?").bind(b),
       env.DB.prepare(`SELECT data FROM questions WHERE book = ? AND closed = 0 ${pub ? "" : "AND aim <> 'publisher'"} ORDER BY seq`).bind(b)]);
@@ -71,7 +89,7 @@ async function route(url, req, env, ctx) {
       files: Object.fromEntries(files.results.map((f) => [f.part, f])), questions: qs.results.map((r) => JSON.parse(r.data)) });
   }
   if (what === "file" && (m === "GET" || m === "HEAD")) {
-    await open(env, b, k);
+    await open(env, req, b, k);
     const f = await env.DB.prepare("SELECT * FROM files WHERE book = ? AND part = ?").bind(b, q.get("part")).first();
     if (!f) throw new Refuse("no file", 404);
     const want = q.get("v") || f.version, o = await env.FILES.get(`${b}/${f.part}/${want}`, { range: req.headers });
@@ -86,13 +104,13 @@ async function route(url, req, env, ctx) {
     return new Response(m === "HEAD" ? null : o.body, { status, headers: h });
   }
   if (what === "items" && m === "GET") {
-    const { role } = await open(env, b, k), name = cleanName(q.get("name"));
+    const { role } = await open(env, req, b, k), name = cleanName(q.get("name"));
     const r = await (role === "publisher" ? env.DB.prepare("SELECT * FROM items WHERE book = ? ORDER BY saved_at").bind(b) : env.DB.prepare("SELECT * FROM items WHERE book = ? AND reviewer = ?").bind(b, name)).all();
     if (name) ctx.waitUntil(seen(env, b, name).run());
     return json({ ok: true, items: r.results.map((r) => Object.assign(JSON.parse(r.data), { reviewer: r.reviewer, savedAt: r.saved_at, reply: r.reply, status: r.status, repliedAt: r.replied_at || 0 })) });
   }
   if (what === "save" && m === "POST") {
-    const { book } = await open(env, b, k), d = await body(), name = cleanName(d.name), now = Date.now();
+    const { book } = await open(env, req, b, k), d = await body(), name = cleanName(d.name), now = Date.now();
     if (!name) throw new Refuse("no name");
     const items = (Array.isArray(d.items) ? d.items : []).slice(0, 500).filter((i) => i && typeof i.key === "string" && i.key.length <= 200 && Number.isFinite(i.at)).map((i) => ({ ...i, at: Math.min(i.at, now + 60000), v: String(d.version || "").slice(0, 60) }));
     const news = items.filter((i) => !i.gone && /^(chapter|book) done$/.test(i.what));
@@ -109,7 +127,7 @@ async function route(url, req, env, ctx) {
     return json({ ok: true, saved: items.length });
   }
   if (what === "reply" && m === "POST") {
-    const { role } = await open(env, b, k); if (role !== "publisher") throw new Refuse("not allowed", 403);
+    const { role } = await open(env, req, b, k); if (role !== "publisher") throw new Refuse("not allowed", 403);
     const list = (await body()).replies || [], now = Date.now();
     if (!list.length || list.length > 500) throw new Refuse("bad request");
     const r = await env.DB.batch(list.map((x) => env.DB.prepare("UPDATE items SET reply = coalesce(?4, reply), status = coalesce(?5, status), replied_at = ?6 WHERE book = ?1 AND reviewer = ?2 AND key = ?3")
@@ -118,14 +136,14 @@ async function route(url, req, env, ctx) {
   }
 
   // ---------- for the home page and tools/review.mjs ----------
-  if (!isAdmin(env, k)) throw new Refuse(env.ADMIN_KEY ? "not allowed" : "no admin key", 403);
+  if (!isAdmin(env, req)) throw new Refuse(env.ADMIN_KEY ? "not allowed" : "no admin key", 403);
   if (what === "books" && m === "GET") {
     const [books, files, qs, people, items] = await env.DB.batch([
       "SELECT * FROM books ORDER BY status = 'closed', updated_at DESC", "SELECT book, part, name, label, size, at, version FROM files", "SELECT book, aim, count(*) n FROM questions WHERE closed = 0 GROUP BY book, aim", "SELECT * FROM people",
       `SELECT book, reviewer, max(saved_at) saved_at, sum(what IN ('edit', 'fix')) edits, sum(what = 'comment') comments, sum(what = 'answer' AND EXISTS (SELECT 1 FROM questions q WHERE q.book = items.book AND 'q:' || q.id = items.key AND q.closed = 0)) answers, sum(what = 'chapter done') chapters,
          sum(coalesce(json_extract(data, '$.wants'), 0) AND reply = '') waiting FROM items WHERE gone = 0 GROUP BY book, reviewer`].map((s) => env.DB.prepare(s)));
     const of = (r, id) => r.results.filter((x) => x.book === id);
-    return json({ ok: true, books: books.results.map((x) => ({ ...x, files: of(files, x.id), questions: Object.fromEntries(of(qs, x.id).map((r) => [r.aim, r.n])), people: of(people, x.id).map((p) => ({ ...p, ...of(items, x.id).find((i) => i.reviewer === p.reviewer) })) })) });
+    return json({ ok: true, backup: await lastBackup(env), books: books.results.map((x) => ({ ...x, files: of(files, x.id), questions: Object.fromEntries(of(qs, x.id).map((r) => [r.aim, r.n])), people: of(people, x.id).map((p) => ({ ...p, ...of(items, x.id).find((i) => i.reviewer === p.reviewer) })) })) });
   }
   if (what === "book" && m === "POST") {
     const d = await body(), id = String(d.id || ""), now = Date.now();
@@ -148,6 +166,7 @@ async function route(url, req, env, ctx) {
       env.DB.prepare("UPDATE books SET updated_at = ? WHERE id = ?").bind(now, b)]);
     return json({ ok: true, version, size: o.size });
   }
+  if (what === "backup" && m === "POST") return json({ ok: true, backup: await backup(env) });
   if (what === "file" && m === "DELETE") { await env.DB.prepare("DELETE FROM files WHERE book = ? AND part = ?").bind(b, q.get("part")).run(); return json({ ok: true }); }
   if (what === "questions" && m === "POST") {
     // Sent in pieces that share one `rev`. With `last`, questions that were not sent again are closed; their answers stay.
