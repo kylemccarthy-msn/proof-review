@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>MSN book reviews</title>
+<link rel="stylesheet" href="../app/style.css">
+<link rel="stylesheet" href="../app/home.css">
+<script src="../app/i18n.js" defer></script>
+<script src="../app/store.js" defer></script>
+<script src="../app/parse.js" defer></script>
+<script src="../app/pdf.js" defer></script>
+<script src="../app/home.js" defer></script>
+</head>
+<body class="home">
+<header id="top"><h1>Book reviews</h1><button id="add" type="button" class="main" hidden>Add a book</button></header>
+<main id="books"></main>
+<div id="cover" hidden></div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

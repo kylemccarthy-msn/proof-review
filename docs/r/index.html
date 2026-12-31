@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>Review</title>
+<link rel="stylesheet" href="../app/style.css">
+<script src="../app/i18n.js" defer></script>
+<script src="../app/store.js" defer></script>
+<script src="../app/text.js" defer></script>
+<script src="../app/pdf.js" defer></script>
+<script src="../app/review.js" defer></script>
+</head>
+<body>
+<header id="top">
+  <button id="menu" type="button" aria-haspopup="dialog"><span id="where">…</span></button>
+  <span id="status" role="status" aria-live="polite"></span>
+  <button id="orig" type="button" aria-pressed="false" hidden></button>
+  <button id="size" type="button"></button>
+  <button id="helpButton" type="button"></button>
+</header>
+<main id="page" tabindex="-1"></main>
+<div id="selbar" hidden></div>
+<footer id="bar" hidden>
+  <button id="listButton" type="button"></button>
+  <button id="nextQ" type="button"></button>
+</footer>
+<aside id="drawer" hidden></aside>
+<div id="cover" hidden></div>
+<div id="toast" role="status" hidden></div>
+<noscript>This page needs JavaScript. / このページは JavaScript を使います。</noscript>
+</body>
+</html>

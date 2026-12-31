@@ -1,9 +1,14 @@
-// The review page on MSN's own domain: Cloudflare Workers static assets (account media@mustardseed.network).
-// Serves docs/ exactly as GitHub Pages does. Release: `wrangler deploy` from this folder (README, "Releasing a change").
+// The review tool on MSN's own domain: one Cloudflare Worker (account media@mustardseed.network).
+// docs/ is served as it is; server/worker.js answers /api/*. Release: `npm run deploy` (README, "Going live").
+// The database and the file store have no id here: Wrangler makes them on the first deploy and finds them again by name.
 {
   "name": "msn-proof-review",
+  "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./docs" },
+  "assets": { "directory": "./docs", "binding": "ASSETS", "run_worker_first": ["/api/*", "/web/viewer*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "msn-review" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "msn-review-files" }],
+  "observability": { "enabled": true },
   "routes": [{ "pattern": "review.mustardseednetwork.jp", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false

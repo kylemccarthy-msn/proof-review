@@ -1,0 +1,191 @@
+{
+ "book": {
+  "id": "sample",
+  "title": "見本：手紙の読み方",
+  "title_en": "Sample: How to Read a Letter",
+  "lang": "ja",
+  "help": "",
+  "status": "open"
+ },
+ "files": {},
+ "questions": [
+  {
+   "id": "s1-b004-qa",
+   "block": "s1-b004",
+   "to": "reviewer",
+   "level": "",
+   "kind": "言い回し",
+   "why": "英語の決まり文句です。「王様」のまま残すと、子ども向けに聞こえるかもしれません。どちらが自然ですか。",
+   "options": [
+    "何より大切である"
+   ],
+   "cur": "王様である",
+   "src": "Context Is King"
+  },
+  {
+   "id": "s1-b005-qa",
+   "block": "s1-b005",
+   "to": "reviewer",
+   "level": "",
+   "kind": "用語",
+   "why": "main point を本全体で「要点」と訳しています。読者にわかりやすいことばでしょうか。",
+   "options": [
+    "言いたいこと",
+    "中心の主張"
+   ],
+   "cur": "要点",
+   "src": "main point"
+  },
+  {
+   "id": "s1-b006-qa",
+   "block": "s1-b006",
+   "to": "reviewer",
+   "level": "A",
+   "kind": "意味",
+   "why": "原文は、読者が自分から旧約聖書を開くように促す、という意味です。「開かせる」は強すぎませんか。",
+   "options": [
+    "読者に旧約聖書を開くように促す合図"
+   ],
+   "cur": "読者に旧約聖書を開かせるための合図",
+   "src": "a signal to the reader"
+  },
+  {
+   "id": "s2-b002-qa",
+   "block": "s2-b002",
+   "to": "reviewer",
+   "level": "",
+   "kind": "トーン",
+   "why": "少しきつく聞こえますか。英語にも軽いユーモアがあります。",
+   "options": [],
+   "cur": "独り言と変わらない",
+   "src": "no better than talking to yourself"
+  },
+  {
+   "id": "s2-b003-qa",
+   "block": "s2-b003",
+   "to": "publisher",
+   "level": "",
+   "kind": "For the publisher",
+   "why": "Is this the author’s grandfather on the father’s or the mother’s side? Japanese does not need it, but the notes might.",
+   "options": [],
+   "cur": "祖父は",
+   "src": "My grandfather"
+  }
+ ],
+ "text": {
+  "format": 2,
+  "lang": "ja",
+  "src_lang": "en",
+  "chapters": [
+   {
+    "id": "s1",
+    "title": "第1章　手紙を開く",
+    "blocks": [
+     {
+      "id": "s1-b001",
+      "role": "chapsub",
+      "p": "9",
+      "text": "第1章　手紙を開く",
+      "src": "1. Opening the Letter"
+     },
+     {
+      "id": "s1-b002",
+      "role": "body",
+      "p": "9",
+      "text": "知らない人から長い手紙が届いたら、まず差出人の名前を見るだろう。それから、だれに宛てた手紙かを確かめる。中身を読むのは、そのあとである。",
+      "src": "If a long letter arrived from someone you did not know, you would look first at the name of the sender. Then you would check to whom it was written. Only after that would you read it."
+     },
+     {
+      "id": "s1-b003",
+      "role": "body",
+      "p": "9",
+      "text": "ところが、古い手紙を読むときには、この順番を忘れやすい。私たちは一つの文だけを抜き出して、すぐに《傍》自分への《/傍》ことばとして読んでしまう。[^1]",
+      "src": "With old letters, though, we easily forget this order. We lift out a single sentence and read it at once as a word to *us*.[^1]"
+     },
+     {
+      "id": "s1-b004",
+      "role": "h2",
+      "p": "10",
+      "text": "文脈は王様である",
+      "src": "Context Is King"
+     },
+     {
+      "id": "s1-b005",
+      "role": "body",
+      "p": "10",
+      "text": "文脈とは、ある文の前と後ろにある文のことである。前後を読めば、書いた人の要点が見えてくる。要点が見えれば、細かい所の意味も決まってくる。",
+      "src": "Context is simply what comes before and after a sentence. Read what surrounds it and the writer’s main point comes into view. Once you see the main point, the details fall into place."
+     },
+     {
+      "id": "s1-b006",
+      "role": "body",
+      "p": "10",
+      "lock": [
+       "このすべての出来事は、主が預言者を通して語られたことが成就するためであった"
+      ],
+      "text": "マタイは、イエスの誕生を語る途中で、こう説明を加えている。「このすべての出来事は、主が預言者を通して語られたことが成就するためであった」（マタイ1:22）。この一文は、読者に旧約聖書を開かせるための合図である。",
+      "src": "In the middle of telling of Jesus’s birth, Matthew adds an explanation: “All this took place to fulfill what the Lord had spoken by the prophet” (Matt. 1:22). The sentence is a signal to the reader to open the Old Testament."
+     },
+     {
+      "id": "s1-b007",
+      "role": "list",
+      "p": "11",
+      "text": "1　差出人はだれか。\n2　宛先はだれか。\n3　要点は何か。",
+      "src": "1. Who sent it?\n2. Who received it?\n3. What is the main point?"
+     },
+     {
+      "id": "s1-b008",
+      "role": "body",
+      "p": "11",
+      "text": "この三つの問いに答えてから、本文をもう一度読んでみてほしい。最初に読んだときには気づかなかったことが、きっと目に入るはずだ。",
+      "src": "Answer these three questions and then read the letter again. You will see things you missed the first time."
+     },
+     {
+      "id": "s1-n1",
+      "role": "fn",
+      "p": "9",
+      "n": "1",
+      "text": "この章の例文は、このページを試すために書いた見本である。",
+      "src": "The examples in this chapter were written to try out this page."
+     }
+    ],
+    "title_src": "1. Opening the Letter"
+   },
+   {
+    "id": "s2",
+    "title": "第2章　返事を書く",
+    "blocks": [
+     {
+      "id": "s2-b001",
+      "role": "chapsub",
+      "p": "12",
+      "text": "第2章　返事を書く",
+      "src": "2. Writing Back"
+     },
+     {
+      "id": "s2-b002",
+      "role": "body",
+      "p": "12",
+      "text": "よい返事は、相手の手紙をよく読むことから始まる。相手の要点をつかまないまま書いた返事は、独り言と変わらない。",
+      "src": "A good reply begins with a careful reading. A reply that has not grasped the main point is no better than talking to yourself."
+     },
+     {
+      "id": "s2-b003",
+      "role": "body",
+      "p": "12",
+      "text": "祖父は、手紙を書く前に必ずお茶をいれた。急いで書かないためだ、と言っていた。",
+      "src": "My grandfather always made tea before he wrote a letter. It was, he said, to keep himself from hurrying."
+     },
+     {
+      "id": "s2-b004",
+      "role": "body",
+      "p": "13",
+      "text": "書き終えたら、一晩置いてから読み返すとよい。翌朝の自分は、いちばん親切な校正者である。",
+      "src": "When you have finished, leave it overnight and read it again. The person you are the next morning is your kindest proofreader."
+     }
+    ],
+    "title_src": "2. Writing Back"
+   }
+  ]
+ }
+}

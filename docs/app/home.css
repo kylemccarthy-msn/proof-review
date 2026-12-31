@@ -1,0 +1,10 @@
+/* the publisher's home page */
+.home #top { padding: 10px 20px; } .home h1 { font-size: 20px; margin: 0 auto 0 0; }
+.home main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+.book { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 0 0 18px; } .book.closed { background: var(--wash); }
+.book h2 { margin: 0; font: 700 19px/1.4 var(--ui); } .book .k { color: var(--soft); font-size: 14px; margin: 4px 0 12px; } .book .bad { color: var(--red); }
+.book .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; } .scroll { overflow-x: auto; } th { text-align: left; font-weight: 600; font-size: 13px; color: var(--soft); white-space: nowrap; } th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; } td.n { white-space: nowrap; } .wait { background: var(--ask); border-radius: 5px; padding: 1px 8px; }
+#cover .box.wide { max-width: 46em; } #cover form label { display: block; font-weight: 700; margin: 18px 0 4px; } #cover form .k { color: var(--soft); font-size: 14px; margin: 2px 0 6px; font-weight: 400; } #cover form label.tick { display: flex; font-weight: 400; margin: 2px 0; }
+#cover select, #cover input[type=file] { width: 100%; } #cover input[type=file] { padding: 10px; border: 1px dashed #8f8b80; border-radius: 8px; font: 15px var(--ui); } fieldset { border: 0; padding: 0; margin: 0; } details { margin-top: 18px; } summary { cursor: pointer; min-height: 40px; padding: 8px 0; font-weight: 600; }
+.report { background: var(--wash); border-radius: 8px; padding: 10px 14px; margin: 16px 0 0; font-size: 14px; } .report p { margin: 4px 0; } .report .bad { color: var(--red); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } @media (max-width: 600px) { .two { grid-template-columns: 1fr; } }

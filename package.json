@@ -1,0 +1,13 @@
+{
+  "name": "msn-proof-review",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --port 8787",
+    "test": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

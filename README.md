@@ -1,57 +1,87 @@
-# MSN proof review
+# MSN book review
 
-A web page where a reviewer marks up a book proof (highlight + comment) on a computer, tablet or phone. No app, no account. Every note saves to the publisher's Google account a few seconds after it is made; the 「完了 Done」 button only tells the publisher the review is finished (email).
+One place where translators, reviewers and editors read a book, answer our questions, correct the text and leave comments. It works on a computer, a tablet or a phone. No app and no account: a link is enough. Everything is saved while they type.
 
-- **Page** (`docs/`): Mozilla's pdf.js viewer v6.5.438 (Apache-2.0, `docs/LICENSE`) plus `web/review.js`, `web/review.css`, `web/config.js`, and a Done button and help in `web/viewer.html`. Japanese menus by default (`&lang=en` for English).
-- **Server** (`apps-script/`): a Google Apps Script web app in the publisher's account. It serves the proof from Drive only to links with the book's key, and writes:
-  - Sheet "MSN proof review (notes)": tab **Notes** (one row per note: page, marked words, line, note), tab **Reviewers** (last save, count, done time, latest PDF), tab **Books** (one row per book).
-  - Drive folder "MSN proof review (returned PDFs)/<book>": each reviewer's latest annotated PDF (overwritten in place).
-- **Results are read** from the Notes tab (Sheets connector), or from the PDF with `extract_pdf_comments.py <pdf> --folio-offset N` (kept with the publisher's book tools).
+| Page | Who | What it does |
+|---|---|---|
+| `/r/?b=<book>&k=<key>` | Reviewers | Read, answer questions, correct, comment |
+| `/home/` | Publisher | Add books, invite, see progress, read and reply, download the results |
 
-## Single page / spread
-A 「見開き Spreads」 button shows two facing pages as in the printed book (page 1 alone as a right-hand page, then 2|3, 4|5 …; pdf.js SpreadMode.EVEN); pressed again (「単ページ Single」) it goes back to one page at a time. Each computer or tablet remembers the last choice. Narrower than 700 px (phones) the button is hidden and pages are always single. Notes are made and saved the same way in both views. Tested 2026-12-15 on the 114-page WIBT proof: a highlight + comment made on the right page of the 16|17 spread saved to PDF page 27 (folio 17) with its text, came back after a reload with the spread choice, and the button hid at 375 px.
+## Two kinds of book
+
+| | **Text** (before the layout) | **PDF** (after the layout) |
+|---|---|---|
+| Use it for | A translation that is still being worked on | A designed book: last check, or a new edition |
+| The reviewer | Edits each paragraph in place, beside the original. Changes show as tracked changes | Taps a paragraph or selects words on the page, then rewrites or comments |
+| Beside it | The original text, paragraph by paragraph | The same book in another language (page 12 beside page 12), or an English panel file |
+| You give it | Word (.docx), text or Markdown, a table with the columns Original and Translation, or our chapter files (`[s12-b001\|role] text`) | A PDF up to 95 MB |
+| You get back | Word with tracked changes and comments, a spreadsheet, or new chapter files | The PDF with real comments, or a spreadsheet |
+
+Review the words as **text** first and the look as a **PDF** later. Changing a sentence in a laid-out book means changing the layout too.
+
+The book can be in any language. The menus are in Japanese, English, Chinese, Portuguese and Korean (`&lang=ja|en|zh|pt|ko`, or the choice on the first screen).
+
+## Questions
+A question list is a sheet saved as CSV or TSV. The columns are recognised by their headings; useful ones are Page (or Paragraph), Current text, Suggestion, Note. Each question appears at its place with one-tap answers: keep it, use the suggestion, change the text, write an answer, don't know. "Next question" goes through the ones without an answer.
+- Each question is for **reviewers** or for the **publisher** only. Rows that already have a decision are left out.
+- Columns the tool does not know are shown to the publisher only.
+- A new file replaces the questions. Answers already given stay.
+
+## Going live
+Needs Node 20 or later and the Cloudflare account that already serves review.mustardseednetwork.jp.
+1. `npm install`
+2. `npx wrangler login`, if this computer is not signed in yet.
+3. `npx wrangler deploy`. The first time, this also creates the database `msn-review` (D1) and the file store `msn-review-files` (R2).
+4. `npx wrangler secret put ADMIN_KEY`, then paste a long random string (20 characters or more; `openssl rand -hex 24` makes one). Keep it in the password manager: it opens every book.
+5. Open https://review.mustardseednetwork.jp/home/ and sign in with that key.
+
+Book text, PDFs and answers are then stored in that Cloudflare account. They are never in this repository, **which is public**: do not commit book text, question lists, links or keys.
+
+**Email when somebody finishes (optional).** The home page always shows who has finished. For an email too, set up Email Routing in Cloudflare with a verified destination address, then add to `wrangler.jsonc`:
+```
+"send_email": [{ "name": "EMAIL" }],
+"vars": { "NOTIFY_TO": "<verified address>", "NOTIFY_FROM": "review@<a domain with Email Routing>" }
+```
+
+## Each book
+1. Home page → **Add a book**. Choose Text or PDF and the files. The page reads the files first and says what it found; nothing is sent before you press the button.
+2. **Invite a reviewer** gives a message and the link to copy. The page sends nothing itself.
+3. **Read and reply** opens the book with everybody's answers. Accept, decline or reply; the reviewer sees the reply at the same place.
+4. **Download** when you are ready.
+5. A new version: **Change** → choose the new file. In a text, paragraphs are recognised again and their answers stay with them. In a PDF, marks stay on their page.
+6. **Close** stops a review. **Open again** continues it.
+
+**Books that are already in the old review page.** Under **Add a book** → "Moving a book from the old review page", give the old short name and key. The link people already have then opens the new page. Until then, the old link opens the old page as before.
+
+## From the command line
+For the translation folders (`ja_vN.md`). Put the key in `~/.config/msn-review-key`.
+```
+node tools/review.mjs books
+node tools/review.mjs text <book> --text translation/s*/ja_v3.md --src translation/s*/en.md
+node tools/review.mjs questions <book> queries.tsv --to reviewer
+node tools/review.mjs pull <book> --out answers
+node tools/review.mjs apply answers/answers.json --translation translation --report report.md --dry-run
+node tools/review.mjs reply <book> report.replies.json
+```
+`apply` never changes a file. It writes the next version (`ja_v4.md`) and a report of what a person has to decide: two reviewers who changed the same paragraph, a paragraph that has changed since, an answer in words. `reply` sends the marks and replies that `apply` prepared, and nothing else.
 
 ## How it saves
-1. Every 4 s the page checks for changes. A change is saved at once on the device (IndexedDB), then sent to the server: all the reviewer's notes each time (they replace that reviewer's rows), and the full annotated PDF at most every 90 s and on Done.
-2. If the server cannot be reached, the device copy is kept and sent on the next try or the next visit (status line: 「未保存（この端末には保存済み）」).
-3. Opening the link again on the same device continues from the device copy; on another device, from the server copy (same name, same proof file).
-4. A new proof (the Drive file replaced or changed) starts a fresh round; old notes stay in the Sheet.
+- Every change is first kept on the device (IndexedDB), then sent. Without a connection the reviewer goes on working, and it is sent when the connection is back.
+- On another device, the same link and the same name continue where they stopped.
+- Reviewers do not see each other's answers. Only the publisher does.
+- Earlier versions of uploaded files stay in the file store.
 
-## Setup (once, in the publisher's Google account)
-1. script.google.com → New project → name it "MSN proof review". Paste `apps-script/Code.gs` into Code.gs. Project Settings → tick "Show appsscript.json", paste `apps-script/appsscript.json`.
-2. Run `setup` (choose it in the toolbar, Run, allow access). The log prints the Sheet link.
-3. Deploy → New deployment → Web app; Execute as **Me**, Who has access **Anyone**. Copy the web-app URL into `docs/web/config.js` (`endpoint`).
-4. The page is hosted on MSN's own domain: **https://review.mustardseednetwork.jp/web/viewer** (Cloudflare Workers static assets serving `docs/`, Worker `msn-proof-review` in the media@mustardseed.network Cloudflare account; config `wrangler.jsonc`; `docs/.assetsignore` keeps local test files out). Static files only; no book content. Put that address in Project Settings → Script properties → `PAGE_URL` (used only by `makeLinks`). The old GitHub Pages address (kylemccarthy-msn.github.io/proof-review) still serves `docs/` from `main`, but `config.js` forwards it to the MSN address, so links sent before 2026-12-16 keep working. Reviewer-facing addresses must not show a personal name.
+## What is where
+| | |
+|---|---|
+| `docs/r/`, `docs/app/` | Review page: `review.js` (questions, comments, replies), `text.js`, `pdf.js`, `store.js` (saving), `i18n.js` (all words), `parse.js` (all file formats; also used by the command line) |
+| `docs/home/`, `docs/app/home.js` | Publisher's page |
+| `server/worker.js` | The server (Cloudflare Worker) |
+| `docs/lib/pdfjs/` | Mozilla pdf.js 6.5.438, unchanged (Apache-2.0) |
+| `tools/build_english_panel.py` | Makes an English panel file from the Japanese paragraphs, the English chapters and the PDF |
+| `docs/web/`, `apps-script/` | The first version (Google Apps Script). Still served, for old links and as the way back |
 
-## Per book
-1. Upload the proof PDF to Drive (the same account as the script); copy its file ID.
-2. Books tab: fill `book` (short id, e.g. `book1`), `title`, `proof_file_id`.
-3. Either run `makeLinks` in the script editor, or fill the rest by hand: `key` (any long random string), `folder_id` (a new folder inside "MSN proof review (returned PDFs)"), `review_link` (page address + `?b=<book>&k=<key>`).
-4. Send the review link. Notes appear in the Notes tab as the reviewer works; Done sends an email.
-5. Next round: replace the proof file's content in Drive (same file ID) — reviewers then start on the new proof. To stop a review, write `closed` in `status`.
+**Going back:** the old page still works at its old links as long as the book has not been moved. If it has, delete the book's row in the database, or deploy the previous commit.
 
-## Local test
-`python3 -m http.server 8765 -d docs`, then `http://localhost:8765/web/viewer.html?pdf=<file in docs/web>` (device-only), or with a local stand-in server `…?api=http://127.0.0.1:8767&b=…&k=…`. Tested 2026-12-09 on a 114-page Japanese proof (desktop and 375 px phone width): highlight + comment, margin note, device restore, live save (comment on the server ~8 s after adding), Done, and the server's PDF read back by the extractor with the same 3 notes. **Not yet tested:** the real Apps Script deployment, touch selection on a real phone or iPad.
-
-## Later
-- Questions mode for targeted reviews (translator decisions): a panel of numbered questions that jump to the spot, with option buttons; answers saved by question id.
-
-## Releasing a change
-1. Bump the `?v=` on the script and style tags in `docs/web/viewer.html` (browsers may cache files for 10 minutes), so reviewers get the new files at once.
-2. `wrangler deploy` from this folder (the copy reviewers use; any recent wrangler logged in to the media@mustardseed.network account, e.g. `~/Projects/mustardseednetwork.jp/node_modules/.bin/wrangler`).
-3. Commit and push to `main` (keeps the repo and the forwarding GitHub Pages copy in step).
-
-## English panel (optional, per book and round)
-An 「英語 English」 button opens a panel with the English original: the reviewer selects words (or just reads) and the matching English paragraph is marked. It appears only when the book's Books row has an `english_file_id`; leave it empty for a plain Japanese read.
-
-Make the data with `tools/build_english_panel.py` (needs `pdfplumber`):
-
-```
-python3 tools/build_english_panel.py --ja ja.json --en-dir english/ --proof proof.pdf --out english_panel.json --report alignment.tsv
-```
-
-- `ja.json`: the Japanese paragraphs in book order, `[{"ch": "ch03", "text": "…"}]`.
-- `english/<ch>.txt`: `pdftotext -layout` of each English chapter, pages marked `===== English book p.N =====`.
-- Check `alignment.tsv` (each Japanese paragraph with its English) before using it.
-
-Upload the JSON to Drive (not to this repo: it is the publisher's text) and put its file ID in `english_file_id`. Rebuild it whenever the proof's pages change.
+## Tests
+`npm test` starts the real server on this computer and works through the pages in Chromium like a reviewer and a publisher: typing with Japanese input, no connection, two devices, a phone, Word, PDF, old links, the command line. Needs Playwright with Chromium, and LibreOffice for one check. All data in the tests is invented.
